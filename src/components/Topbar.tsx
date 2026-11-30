@@ -11,6 +11,7 @@ import {
   Menu,
   Minimize,
   MoreVertical,
+  Pause,
   RefreshCw,
   ScanLine,
   Search,
@@ -24,11 +25,12 @@ import { Toast } from "./Toast";
 import { WorkspaceActions } from "./WorkspaceActions";
 import type { WorkspaceRequest } from "./WorkspaceActions";
 import { storage } from "../storage";
+import { offscreenStaticPreviews, requestStaticPreviewPause } from "../preview-resources";
 import type { useWorkspace } from "../use-workspace";
 
 type Workspace = Pick<ReturnType<typeof useWorkspace>,
   "t" | "locale" | "settings" | "chat" | "view" | "check" | "checking" |
-  "config" | "create" | "deleteProject" | "desktop" | "drawerToggle" |
+  "config" | "conversation" | "create" | "deleteProject" | "desktop" | "drawerToggle" |
   "mobileDrawer" | "navigating" | "notice" | "noticeRevision" | "online" |
   "openSettings" | "organizeChat" | "processingFiles" | "providerStatus" | "pwa" |
   "remove" | "saveProject" | "saveSettings" | "setDrawer" | "setInspecting" |
@@ -188,6 +190,17 @@ export function Topbar({ workspace }: { workspace: Workspace }) {
     action();
   };
   const openData = () => workspace.setView("data");
+  const pauseOffscreen = () => {
+    const pane = workspace.conversation.current;
+    const panels = pane ? offscreenStaticPreviews(pane) : [];
+    if (!panels.length) { workspace.setNotice("No offscreen static previews to pause."); return; }
+    const prompt = panels.length === 1
+      ? t("Pause one offscreen static preview? Its temporary changes, inputs and scroll position will reset. Interactive previews and JavaScript runs are not affected.")
+      : t("Pause {count} offscreen static previews? Their temporary changes, inputs and scroll positions will reset. Interactive previews and JavaScript runs are not affected.").replace("{count}", String(panels.length));
+    if (!window.confirm(prompt)) return;
+    const paused = panels.filter(requestStaticPreviewPause).length;
+    workspace.setNotice(paused === 1 ? t("Paused one static preview.") : t("Paused {count} static previews.").replace("{count}", String(paused)));
+  };
   const title =
     view === "chat"
       ? !chat || chat.title === "New chat"
@@ -438,6 +451,10 @@ export function Topbar({ workspace }: { workspace: Workspace }) {
             </section>
             <section className="topbar-menu-actions" aria-label={t("Actions")}>
               <h2>{t("Actions")}</h2>
+              <button type="button" disabled={view !== "chat"} onClick={() => closeMenu(pauseOffscreen)}>
+                <Pause size={18} aria-hidden="true" />
+                {t("Pause offscreen static previews")}
+              </button>
               <button
                 className="topbar-menu-inspector"
                 type="button"

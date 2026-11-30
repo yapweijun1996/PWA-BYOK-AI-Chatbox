@@ -10,13 +10,15 @@ const baseUrl = process.env.TEST_BASE_URL || "http://127.0.0.1:55167/";
 const messageCount = Number(process.env.MESSAGE_COUNT || 1000);
 const repetitions = Number(process.env.REPETITIONS || 3);
 const previewReleaseDelayMs = Number(process.env.PREVIEW_RELEASE_DELAY_MS || 0);
+const pauseOffscreen = process.env.PREVIEW_PAUSE_OFFSCREEN === "1";
+const pauseSettleMs = Number(process.env.PREVIEW_PAUSE_SETTLE_MS || 0);
 const scenarios = (process.env.SCENARIOS || "inactive,tool,preview").split(",");
 const checkpoints = {
   inactive: [0, 50, 150, 300],
   tool: [0, 50, 150, 300],
   preview: [0, 10, 25, 50],
 };
-if (!Number.isInteger(messageCount) || messageCount < 400 || !Number.isInteger(repetitions) || repetitions < 1 || !Number.isFinite(previewReleaseDelayMs) || previewReleaseDelayMs < 0 || scenarios.some((s) => !checkpoints[s])) throw new Error("Invalid benchmark settings");
+if (!Number.isInteger(messageCount) || messageCount < 400 || !Number.isInteger(repetitions) || repetitions < 1 || !Number.isFinite(previewReleaseDelayMs) || previewReleaseDelayMs < 0 || !Number.isFinite(pauseSettleMs) || pauseSettleMs < 0 || scenarios.some((s) => !checkpoints[s])) throw new Error("Invalid benchmark settings");
 const round = (n) => Math.round(n * 10) / 10;
 const percentile = (values, p) => [...values].sort((a, b) => a - b)[Math.ceil(values.length * p) - 1];
 const frames = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
@@ -68,6 +70,7 @@ async function snapshot(page, client, browserSession, seen, label) {
       messageDescendants: root.querySelectorAll("*").length,
       openDetails: root.querySelectorAll(".tool-execution[open]").length,
       previewFrames: root.querySelectorAll(".rich-code-preview iframe").length,
+      pausedPreviews: root.querySelectorAll('.rich-code-preview[data-paused="true"]').length,
     };
   }, [...seen]);
   return { label, retainedRequested: seen.size, ...dom, jsHeapMiB: round(map.JSHeapUsedSize / 1048576), cdpNodes: counters.nodes, cdpDocuments: counters.documents, jsEventListeners: counters.jsEventListeners, ...processMemory, ...latency };
@@ -133,7 +136,7 @@ async function collect(page, scenario, target, seen) {
   return { interactionBatchMs: round(performance.now() - started), scrollSteps: steps };
 }
 
-console.log(JSON.stringify({ type: "method", messageCount, repetitions, scenarios, previewReleaseDelayMs, viewport: "1280x800", platform: `${platform()} ${release()} ${arch()}`, cpu: cpus()[0]?.model, logicalCpus: cpus().length, hostMemoryMiB: round(totalmem() / 1048576), node: process.version, userData: "isolated seeded fixture", serviceWorkers: "blocked", gc: "main target before sample", pss: "sum of Linux PSS of processes reported by CDP SystemInfo; shared pages apportioned; not peak memory", latency: "25 Playwright fill operations through two animation frames; includes protocol and frame scheduling", inactivePressure: "synthetic pointer-down temporarily prevents cleanup, representing a prolonged interaction; pointer-up then allows cleanup" }));
+console.log(JSON.stringify({ type: "method", messageCount, repetitions, scenarios, previewReleaseDelayMs, pauseOffscreen, pauseSettleMs, viewport: "1280x800", platform: `${platform()} ${release()} ${arch()}`, cpu: cpus()[0]?.model, logicalCpus: cpus().length, hostMemoryMiB: round(totalmem() / 1048576), node: process.version, userData: "isolated seeded fixture", serviceWorkers: "blocked", gc: "main target before sample", pss: "sum of Linux PSS of processes reported by CDP SystemInfo; shared pages apportioned; not peak memory", latency: "25 Playwright fill operations through two animation frames; includes protocol and frame scheduling", inactivePressure: "synthetic pointer-down temporarily prevents cleanup, representing a prolonged interaction; pointer-up then allows cleanup" }));
 for (const scenario of scenarios) {
   for (let run = 1; run <= repetitions; run++) {
     const browser = await chromium.launch({ executablePath: chromePath(), headless: true, args: ["--no-sandbox"] });
@@ -187,6 +190,34 @@ for (const scenario of scenarios) {
         if (scenario === "tool") assert.equal(afterIdle.openDetails, seen.size);
         if (scenario === "preview") assert.equal(afterIdle.previewFrames, seen.size);
         console.log(JSON.stringify({ type: "sample", scenario, run, ...afterIdle }));
+        if (scenario === "preview" && pauseOffscreen) {
+          await page.evaluate(() => {
+            const pane = document.querySelector(".conversation");
+            pane.dispatchEvent(new WheelEvent("wheel", { deltaY: -1, bubbles: true }));
+            pane.scrollTop = 0;
+          });
+          await page.evaluate(frames);
+          await page.locator(".topbar-more summary").click();
+          page.once("dialog", (dialog) => dialog.accept());
+          const pauseStarted = performance.now();
+          await page.getByRole("button", { name: "Pause offscreen static previews", exact: true }).click();
+          await page.waitForFunction((count) => document.querySelectorAll('.rich-code-preview[data-paused="true"]').length === count && document.querySelectorAll(".rich-code-preview iframe").length === 0, seen.size, { timeout: 20000 });
+          await page.evaluate(frames);
+          const pauseMs = round(performance.now() - pauseStarted);
+          const paused = await snapshot(page, client, browserSession, seen, "after-offscreen-pause");
+          assert.equal(paused.retainedStillMounted, seen.size, "pausing must preserve the retained messages");
+          assert.equal(paused.pausedPreviews, seen.size);
+          assert.equal(paused.previewFrames, 0);
+          console.log(JSON.stringify({ type: "sample", scenario, run, pauseMs, ...paused }));
+          if (pauseSettleMs > 0) {
+            await page.waitForTimeout(pauseSettleMs);
+            const settled = await snapshot(page, client, browserSession, seen, "after-pause-settle");
+            assert.equal(settled.retainedStillMounted, seen.size);
+            assert.equal(settled.pausedPreviews, seen.size);
+            assert.equal(settled.previewFrames, 0);
+            console.log(JSON.stringify({ type: "sample", scenario, run, delayMs: pauseSettleMs, ...settled }));
+          }
+        }
         page.once("dialog", (dialog) => dialog.accept());
         const releaseStarted = performance.now();
         await page.getByRole("button", { name: "Release all retained views" }).click();

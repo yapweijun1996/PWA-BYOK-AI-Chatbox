@@ -7,11 +7,14 @@ import type { ConsoleEntry } from "../js-tool-runtime";
 import type { CSSProperties, ReactNode } from "react";
 import { Download, Maximize2, Minimize2, PanelLeft } from "lucide-react";
 import { downloadPreview, javascriptPreviewReport } from "../preview-export";
+import { pauseStaticPreviewEvent } from "../preview-resources";
+import { subscribePreviewMessages } from "../preview-console-router";
 
 export function WebPreview({ source, language, locale, highlightedCode }: { source: string; language: string; locale: Locale; highlightedCode: ReactNode }) {
   const [size, setSize] = useState("responsive");
   const [fullscreen, setFullscreen] = useState(false);
   const [interactive, setInteractive] = useState(false);
+  const [paused, setPaused] = useState(false);
   const [entries, setEntries] = useState<ConsoleEntry[]>([]);
   const [truncated, setTruncated] = useState(false);
   const [result, setResult] = useState<ExecutionResult>();
@@ -22,6 +25,7 @@ export function WebPreview({ source, language, locale, highlightedCode }: { sour
   const [codeWidth, setCodeWidth] = useState(50);
   const [dragging, setDragging] = useState(false);
   const workspace = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLElement>(null);
   const sourceId = useId();
   const frame = useRef<HTMLIFrameElement>(null);
   const received = useRef(0);
@@ -31,23 +35,38 @@ export function WebPreview({ source, language, locale, highlightedCode }: { sour
   const execution = useRef<AbortController | null>(null);
   const javascript = language === "javascript" || language === "js";
   const statusLabel = result && ({ success: "Execution succeeded", error: "Execution failed", timeout: "Execution timed out", cancelled: "Execution cancelled", limit: "Execution limit reached" } as const)[result.status];
-  const documentSource = useMemo(() => javascript ? "" : previewDocument(language, source, interactive), [javascript, language, source, interactive]);
+  const documentSource = useMemo(() => javascript || paused ? "" : previewDocument(language, source, interactive), [javascript, paused, language, source, interactive]);
   useEffect(() => {
     setRunning(false); setResult(undefined); setEntries([]); setTruncated(false);
     return () => { execution.current?.abort(); execution.current = null; };
   }, [source, language]);
   useLayoutEffect(() => {
-    const receive = (event: MessageEvent) => {
-      if (!interactive || event.source !== frame.current?.contentWindow || !event.data || event.data.__lumaPreview !== 1) return;
-      if (event.data.truncated === true) { setTruncated(true); return; }
-      const { level, text } = event.data;
-      if (!["log", "info", "warn", "error"].includes(level) || typeof text !== "string" || received.current >= 300) return;
+    const sourceWindow = frame.current?.contentWindow;
+    if (!interactive || !sourceWindow) return;
+    return subscribePreviewMessages(sourceWindow, (payload) => {
+      if (!payload || typeof payload !== "object") return;
+      const data = payload as { __lumaPreview?: unknown; truncated?: unknown; level?: unknown; text?: unknown };
+      if (data.__lumaPreview !== 1) return;
+      if (data.truncated === true) { setTruncated(true); return; }
+      const { level, text } = data;
+      if (typeof level !== "string" || !["log", "info", "warn", "error"].includes(level) || typeof text !== "string" || received.current >= 300) return;
       received.current++;
-      setEntries((current) => [...current.slice(-99), { level, text: text.slice(0, 2000) }]);
+      setEntries((current) => [...current.slice(-99), { level: level as ConsoleEntry["level"], text: text.slice(0, 2000) }]);
+    });
+  }, [interactive, fullscreen]);
+  useLayoutEffect(() => {
+    const panel = panelRef.current;
+    if (!panel) return;
+    const onPause = (event: Event) => {
+      if (javascript || interactive || paused || fullscreen) return;
+      const detail = (event as CustomEvent<{ paused: boolean }>).detail;
+      if (!detail) return;
+      detail.paused = true;
+      setPaused(true);
     };
-    window.addEventListener("message", receive);
-    return () => window.removeEventListener("message", receive);
-  }, [interactive]);
+    panel.addEventListener(pauseStaticPreviewEvent, onPause);
+    return () => panel.removeEventListener(pauseStaticPreviewEvent, onPause);
+  }, [javascript, interactive, paused, fullscreen]);
   useLayoutEffect(() => { if (fullscreen && dialog.current && !dialog.current.open) dialog.current.showModal(); }, [fullscreen]);
   useLayoutEffect(() => { if (!fullscreen && restoreFocus.current) { fullscreenButton.current?.focus(); restoreFocus.current = false; } }, [fullscreen]);
   const resetConsole = () => { setEntries([]); setTruncated(false); };
@@ -75,7 +94,7 @@ export function WebPreview({ source, language, locale, highlightedCode }: { sour
     else if (!javascript) downloadPreview(previewDocument(language, source), "static-preview.html", "text/html;charset=utf-8");
   };
   const advice = result?.error && ({ timeout: "Reduce the calculation size and try again.", memory: "Reduce the data size and try again.", runtime: "Reload the app and try again.", input: "Provide valid input within the tool limits.", javascript: "Check the JavaScript code and try again.", unsupported: "Check whether this operation is supported." } as Record<string, string>)[result.error.code];
-  const panel = <section className="rich-code-preview" aria-label={translate(locale, "Code preview")}>
+  const panel = <section ref={panelRef} className="rich-code-preview" aria-label={translate(locale, "Code preview")} data-preview-kind={javascript ? "javascript" : interactive ? "interactive" : "static"} data-paused={paused} data-fullscreen={fullscreen}>
     <div className="rich-preview-toolbar">
       <div className="rich-preview-title"><strong>{translate(locale, "Code preview")}</strong><span>{translate(locale, javascript ? "Offline JavaScript" : interactive ? "Interactive" : "Static")}</span></div>
       <div className="rich-preview-controls">
@@ -89,6 +108,7 @@ export function WebPreview({ source, language, locale, highlightedCode }: { sour
       </label>}
       <button type="button" className="rich-code-copy" disabled={javascript && !result} onClick={download}><Download size={15} aria-hidden="true" />{translate(locale, javascript ? "Download result" : "Download static preview")}</button>
       {fullscreen && <button type="button" className="rich-code-copy" aria-pressed={showCode} onClick={() => setShowCode((value) => !value)}><PanelLeft size={15} aria-hidden="true" />{translate(locale, showCode ? "Hide code" : "Show code")}</button>}
+      {!javascript && !interactive && <button type="button" className="rich-code-copy" onClick={() => setPaused((value) => !value)}>{translate(locale, paused ? "Resume static preview" : "Pause static preview")}</button>}
       <button ref={fullscreenButton} autoFocus={fullscreen} type="button" className="rich-code-copy" onClick={() => fullscreen ? dialog.current?.close() : resize(true)}>{fullscreen ? <Minimize2 size={15} aria-hidden="true" /> : <Maximize2 size={15} aria-hidden="true" />}{translate(locale, fullscreen ? "Exit full screen" : "Full screen")}</button>
       </div>
     </div>
@@ -115,13 +135,14 @@ export function WebPreview({ source, language, locale, highlightedCode }: { sour
       <div className="rich-preview-notice">
       <div>
       <p className="rich-code-preview-note">{translate(locale, "Static preview disables scripts and removes external links. Browser resource policies still apply.")}</p>
+      {!interactive && <p className="rich-code-preview-note">{translate(locale, "Pausing resets temporary changes, inputs and scroll position.")}</p>}
       <p className="rich-code-preview-note">{translate(locale, "Interactive preview can navigate to external sites and may not stop if scripts hang. Only run trusted code.")}</p>
       {interactive && <p className="rich-code-preview-note">{translate(locale, "The download contains the original static preview; interactive changes and scripts are not included.")}</p>}
       {interactive && <p className="rich-code-preview-note">{translate(locale, "Full screen restarts the preview.")}</p>}
       </div>
-      <button type="button" className="rich-code-copy" aria-pressed={interactive} onClick={() => { received.current = 0; resetConsole(); setInteractive((value) => !value); }}>{translate(locale, interactive ? "Stop interactive preview" : "Enable interactive preview")}</button>
+      <button type="button" className="rich-code-copy" aria-pressed={interactive} disabled={paused} onClick={() => { received.current = 0; resetConsole(); setInteractive((value) => !value); }}>{translate(locale, interactive ? "Stop interactive preview" : "Enable interactive preview")}</button>
       </div>
-      <div className="rich-preview-viewport"><iframe ref={frame} data-size={size} title={translate(locale, "Code preview")} sandbox={interactive ? "allow-scripts" : ""} referrerPolicy="no-referrer" srcDoc={documentSource} /></div>
+      <div className="rich-preview-viewport">{paused ? <div className="rich-preview-paused" data-size={size} role="status">{translate(locale, "Static preview paused. Resume to view it again.")}</div> : <iframe ref={frame} data-size={size} title={translate(locale, "Code preview")} sandbox={interactive ? "allow-scripts" : ""} referrerPolicy="no-referrer" srcDoc={documentSource} />}</div>
       {interactive && <PreviewConsole entries={entries} truncated={truncated} onClear={clearConsole} locale={locale} />}
     </>}
     </div>

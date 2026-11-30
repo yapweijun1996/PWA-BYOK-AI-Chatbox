@@ -85,6 +85,23 @@ The 300-card DOM reduction is approximately **34%**; the inactive-view and previ
 
 Raw samples: [before](benchmarks/retained-dom-before-2026-11-30.ndjson) and [after](benchmarks/retained-dom-after-2026-11-30.ndjson). Reproduce using the benchmark command and limitations in the preceding section; retain the same scenario, browser, viewport, fixture and machine when comparing builds.
 
+## Explicit static-preview suspension (2026-11-30)
+
+Static previews can be paused individually or through the confirmed **More actions → Pause offscreen static previews** action for the current conversation. This removes each eligible iframe while keeping its message and a resume control mounted. Resume rebuilds the frame from the original source, including offline; temporary preview changes, inputs and scroll position are reset. Visible, focused, interactive and full-screen previews and JavaScript execution are excluded from the bulk action. No preview is paused automatically. Interactive frames retain separate execution contexts but share one console message listener, routed by the exact source window.
+
+Using the same 1,000-message synthetic fixture, headless Chromium 156, Node 24 and machine, the medians of three fresh-browser runs were:
+
+| Checkpoint | Retained preview messages | Iframes | Browser process PSS | Main JS heap |
+| --- | ---: | ---: | ---: | ---: |
+| Before change, 50 open previews | 50 | 50 | 418.6 MiB | 11.6 MiB |
+| After change, before pausing (idle) | 50 | 50 | 416.8 MiB | 11.8 MiB |
+| After confirmed batch pause | 50 | 0 | 358.0 MiB | 11.9 MiB |
+| Ten seconds after batch pause | 50 | 0 | 348.7 MiB | 12.0 MiB |
+
+The immediate PSS change from the after-change idle checkpoint is 58.8 MiB, about 14%. The median batch action took 238.8 ms, including Playwright, confirmation and frame waits. The retained rows and their controls stayed mounted; DOM count and main-page heap did not decrease in this fixture. Before a user pauses anything, iframe resource use remains comparable to the earlier build. Browser process PSS is a snapshot, not peak or total device memory; the input proxy and timing include automation overhead. These small synthetic measurements do not establish savings on real mobile devices or prove the absence of leaks.
+
+Raw samples: [before](benchmarks/preview-resource-before-2026-11-30.ndjson) and [after](benchmarks/preview-resource-paused-2026-11-30.ndjson). Build and serve the app as described above, then run `SCENARIOS=preview REPETITIONS=3 PREVIEW_PAUSE_OFFSCREEN=1 PREVIEW_PAUSE_SETTLE_MS=10000 node scripts/benchmark-retained-views.mjs`. The earlier baseline used the prior benchmark revision without pause-specific metadata; its fixture and measurement method were the same. Linux `/proc` access is needed for PSS.
+
 ## Later virtualization work (design only)
 
 **Goal:** bound mounted message DOM for large active branches while retaining branch isolation, reliable scroll anchoring and explicit access to every message. Do not change the persisted conversation schema or provider request history.

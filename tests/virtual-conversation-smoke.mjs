@@ -442,6 +442,17 @@ try {
   page.once("dialog", async (dialog) => { assert.match(dialog.message(), /open previews/i); await dialog.dismiss(); });
   await page.getByRole("button", { name: "Release all retained views" }).click();
   assert.equal(await list.locator('[data-message-id="rich-397"] iframe').count(), 2, "cancelling release preserves both previews");
+  await page.locator(".topbar-more summary").click();
+  page.once("dialog", async (dialog) => { assert.match(dialog.message(), /inputs and scroll positions will reset/i); await dialog.accept(); });
+  await page.getByRole("button", { name: "Pause offscreen static previews", exact: true }).click();
+  await page.waitForFunction(() => document.querySelectorAll('[data-message-id="rich-397"] .rich-code-preview[data-paused="true"]').length === 2);
+  assert.equal(await list.locator('[data-message-id="rich-397"] iframe').count(), 0, "offscreen retained previews should release their frames");
+  assert.equal(await list.locator('[data-message-id="rich-397"]').count(), 1, "pausing must keep the retained message and its controls");
+  assert.equal(await reasoning.evaluate((element) => element.open), false, "batch pause must not expand collapsed reasoning");
+  await list.locator('[data-message-id="rich-397"] .message-answer').getByRole("button", { name: "Resume static preview" }).click();
+  await list.locator('[data-message-id="rich-397"] .message-answer iframe').waitFor({ state: "attached" });
+  await pane.evaluate((el) => { el.dispatchEvent(new WheelEvent("wheel", { deltaY: -1, bubbles: true })); el.scrollTop = 0; });
+  await page.getByText("Virtual message 0.", { exact: false }).waitFor();
   page.once("dialog", async (dialog) => { assert.match(dialog.message(), /Running preview code may stop/); await dialog.accept(); });
   await page.getByRole("button", { name: "Release all retained views" }).click();
   await page.waitForFunction(() => !document.querySelector('[data-message-id="rich-397"]'));

@@ -4,7 +4,7 @@ import { chromium } from "playwright-core";
 import { chromePath } from "./browser-launch.mjs";
 
 const content = [
-  '```html', '<!doctype html><html><body><h1 id="title">Hello</h1><script>document.querySelector("#title").textContent="Rendered HTML";console.log("HTML log");console.warn("HTML warning");console.error("HTML error");try{parent.document.body.dataset.compromised="yes"}catch(e){document.body.dataset.isolated="yes"}</script></body></html>', '```', '',
+  '```html', '<!doctype html><html><body><h1 id="title">Hello</h1><input id="draft" value="initial"><script>document.querySelector("#title").textContent="Rendered HTML";console.log("HTML log");console.warn("HTML warning");console.error("HTML error");try{parent.document.body.dataset.compromised="yes"}catch(e){document.body.dataset.isolated="yes"}</script></body></html>', '```', '',
   '```html', '<meta http-equiv="refresh" content="0;url=https://preview-network.invalid/refresh"><a href="https://preview-network.invalid/link">External</a><img src="https://preview-network.invalid/image"><script>location.href="https://preview-network.invalid/navigation"</script>', '```', '',
   '```svg', '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><circle cx="20" cy="20" r="15" fill="red"/></svg>', '```', '',
   '```css', 'h1 { color: rgb(255, 0, 0); }', '```', '',
@@ -27,6 +27,11 @@ try {
           window.previewWorkers.started++;
           const terminate = this.terminate.bind(this);
           this.terminate = () => { window.previewWorkers.terminated++; terminate(); };
+          if (window.holdPreviewEvents) {
+            let onmessage = null;
+            Object.defineProperty(this, "onmessage", { configurable: true, get: () => onmessage, set: (handler) => { onmessage = handler; } });
+            this.addEventListener("message", (event) => { if (!window.holdPreviewEvents) onmessage?.call(this, event); });
+          }
         }
       }
     };
@@ -58,6 +63,29 @@ try {
   await html.locator("#title").getByText("Hello", { exact: true }).waitFor();
   assert.equal(await blocks.nth(0).locator("iframe").getAttribute("sandbox"), "");
   assert.equal(await html.locator("script").count(), 0);
+  await html.locator("#draft").fill("temporary input");
+  await blocks.nth(0).getByText("Pausing resets temporary changes, inputs and scroll position.").waitFor();
+  await blocks.nth(0).getByRole("button", { name: "Pause static preview" }).click();
+  assert.equal(await blocks.nth(0).locator("iframe").count(), 0);
+  await blocks.nth(0).getByText("Static preview paused. Resume to view it again.").waitFor();
+  assert.equal(await blocks.nth(0).getByRole("button", { name: "Enable interactive preview" }).isDisabled(), true);
+  const [pausedDownload] = await Promise.all([page.waitForEvent("download"), blocks.nth(0).getByRole("button", { name: "Download static preview" }).click()]);
+  const pausedExport = await readFile(await pausedDownload.path(), "utf8");
+  assert.match(pausedExport, /id="draft"/);
+  assert.doesNotMatch(pausedExport, /<script/i);
+  await blocks.nth(0).getByRole("button", { name: "Full screen" }).click();
+  const pausedDialog = page.getByRole("dialog", { name: "Code preview" });
+  await pausedDialog.getByText("Static preview paused. Resume to view it again.").waitFor();
+  assert.equal(await pausedDialog.locator("iframe").count(), 0, "opening the paused view full screen must not restart it");
+  await pausedDialog.getByRole("button", { name: "Exit full screen" }).click();
+  assert.equal(await blocks.nth(0).locator("iframe").count(), 0);
+  await page.context().setOffline(true);
+  await blocks.nth(0).getByRole("button", { name: "Resume static preview" }).click();
+  await html.locator("#draft").waitFor();
+  assert.equal(await html.locator("#draft").inputValue(), "initial", "resuming starts the static preview from its original source");
+  assert.equal(await blocks.nth(0).locator("iframe").getAttribute("sandbox"), "");
+  assert.equal(await html.locator("script").count(), 0);
+  await page.context().setOffline(false);
   const staticDanger = blocks.nth(1).frameLocator("iframe");
   await staticDanger.getByText("External").waitFor();
   assert.equal(await staticDanger.locator("a").getAttribute("href"), null);
@@ -200,6 +228,62 @@ try {
   assert.equal(await page.evaluate(() => window.previewWorkers.started), 4);
   assert.equal(await page.evaluate(() => window.previewWorkers.terminated), 4);
   assert.equal(externalRequests, 0);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.evaluate(() => { window.holdPreviewEvents = true; });
+  await blocks.nth(5).getByRole("button", { name: "Preview", exact: true }).click();
+  await blocks.nth(5).getByRole("button", { name: "Run offline" }).click();
+  await page.waitForFunction(() => window.previewWorkers.started === 5);
+  await blocks.nth(0).getByRole("button", { name: "Enable interactive preview" }).click();
+  await html.locator("#title").getByText("Rendered HTML").waitFor();
+  await blocks.nth(3).getByRole("button", { name: "Enable interactive preview" }).click();
+  await blocks.nth(3).locator(".rich-preview-console summary").click();
+  await blocks.nth(3).frameLocator("iframe").locator("body").evaluate(() => console.log("second preview only"));
+  await blocks.nth(3).locator(".rich-preview-console").getByText("second preview only", { exact: true }).waitFor();
+  assert.equal(await blocks.nth(0).locator(".rich-preview-console").getByText("second preview only", { exact: true }).count(), 0, "interactive logs must stay isolated by iframe");
+  await page.evaluate(() => { window.liveFirst = document.querySelectorAll('.message.assistant .rich-code')[0].querySelector('iframe'); window.visibleStatic = document.querySelectorAll('.message.assistant .rich-code')[2].querySelector('iframe'); window.liveSecond = document.querySelectorAll('.message.assistant .rich-code')[3].querySelector('iframe'); });
+  await blocks.nth(2).locator(".rich-code-preview").evaluate((panel) => panel.scrollIntoView({ block: "center" }));
+  await page.waitForFunction(() => {
+    const pane = document.querySelector(".conversation").getBoundingClientRect();
+    const panels = document.querySelectorAll(".message.assistant .rich-code");
+    const first = panels[1].querySelector(".rich-code-preview").getBoundingClientRect();
+    const visible = panels[2].querySelector(".rich-code-preview").getBoundingClientRect();
+    return first.bottom <= pane.top && visible.bottom > pane.top && visible.top < pane.bottom;
+  });
+  const more = page.locator(".topbar-more summary");
+  const pauseAll = page.getByRole("button", { name: "Pause offscreen static previews", exact: true });
+  await more.click();
+  page.once("dialog", async (dialog) => { assert.match(dialog.message(), /inputs and scroll positions? will reset/i); await dialog.dismiss(); });
+  await pauseAll.click();
+  assert.equal(await page.locator('.rich-code-preview[data-paused="true"]').count(), 0, "cancelling must leave all previews running");
+  await more.click();
+  page.once("dialog", async (dialog) => { assert.match(dialog.message(), /interactive previews and JavaScript runs are not affected/i); await dialog.accept(); });
+  await pauseAll.click();
+  await page.waitForFunction(() => document.querySelectorAll('.rich-code-preview[data-paused="true"]').length === 1);
+  assert.equal(await blocks.nth(1).locator("iframe").count(), 0);
+  assert.equal(await page.evaluate(() => window.visibleStatic === document.querySelectorAll('.message.assistant .rich-code')[2].querySelector('iframe')), true, "visible static previews must not be paused");
+  assert.equal(await page.evaluate(() => window.liveFirst === document.querySelectorAll('.message.assistant .rich-code')[0].querySelector('iframe') && window.liveSecond === document.querySelectorAll('.message.assistant .rich-code')[3].querySelector('iframe')), true, "interactive frames must remain the same instances");
+  await blocks.nth(3).frameLocator("iframe").locator("body").evaluate(() => console.log("after batch"));
+  await blocks.nth(3).locator(".rich-preview-console").getByText("after batch", { exact: true }).waitFor();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator(".conversation").evaluate((pane) => { pane.dispatchEvent(new WheelEvent("wheel", { deltaY: 1, bubbles: true })); pane.scrollTop = pane.scrollHeight; });
+  await more.click();
+  page.once("dialog", async (dialog) => { await dialog.accept(); });
+  await pauseAll.click();
+  await page.waitForFunction(() => document.querySelectorAll('.rich-code-preview[data-paused="true"]').length === 2);
+  assert.equal(await blocks.nth(2).locator("iframe").count(), 0, "mobile action pauses the remaining offscreen static preview");
+  assert.equal(await page.evaluate(() => window.previewWorkers.terminated), 4, "batch pause must not terminate an active JavaScript worker");
+  await blocks.nth(5).getByRole("button", { name: "Stop execution" }).click();
+  await page.waitForFunction(() => window.previewWorkers.terminated === 5);
+  await blocks.nth(1).getByRole("button", { name: "Resume static preview" }).click();
+  await blocks.nth(1).frameLocator("iframe").getByText("External").waitFor();
+  await more.click();
+  await pauseAll.click();
+  await page.getByText("No offscreen static previews to pause.").first().waitFor();
+  await blocks.nth(0).getByRole("button", { name: "Stop interactive preview" }).click();
+  await blocks.nth(3).frameLocator("iframe").locator("body").evaluate(() => console.log("after first stopped"));
+  await blocks.nth(3).locator(".rich-preview-console").getByText("after first stopped", { exact: true }).waitFor();
+  await blocks.nth(3).getByRole("button", { name: "Stop interactive preview" }).click();
+  assert.equal(externalRequests, 0, "pausing and resuming static previews must not issue external requests");
   const navigation = page.waitForRequest(request => request.url().startsWith("https://preview-network.invalid/"));
   await blocks.nth(1).getByRole("button", { name: "Enable interactive preview" }).click();
   await navigation;
