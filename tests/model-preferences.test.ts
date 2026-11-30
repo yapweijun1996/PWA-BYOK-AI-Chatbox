@@ -3,6 +3,10 @@ import {
   cleanFavorites,
   cleanSelections,
   matchesPrice,
+  matchesPriceRange,
+  parsePriceRange,
+  moveFavorite,
+  sortModelSelections,
   modelKey,
   recordModelSelection,
 } from "../src/model-preferences";
@@ -56,5 +60,108 @@ describe("model preferences", () => {
     expect(matchesPrice(unknown, "unknown")).toBe(true);
     expect(matchesPrice(unknown, "zero")).toBe(false);
     expect(matchesPrice(unknown, "paid")).toBe(false);
+  });
+});
+
+describe("shortcut management and price ranges", () => {
+  it("moves favorites without mutating or losing provider identity", () => {
+    const favorites = [
+      { provider: "openai" as const, id: "a" },
+      { provider: "openrouter" as const, id: "a" },
+      { provider: "lmstudio" as const, id: "c" },
+    ];
+    expect(moveFavorite(favorites, "openrouter", "a", -1)).toEqual([
+      favorites[1],
+      favorites[0],
+      favorites[2],
+    ]);
+    expect(moveFavorite(favorites, "openai", "a", -1)).toBe(favorites);
+    expect(moveFavorite(favorites, "openai", "missing", 1)).toBe(favorites);
+    expect(favorites[0].provider).toBe("openai");
+  });
+  it("sorts usage deterministically and persists its preference", () => {
+    const rows = [
+      { provider: "openai" as const, id: "z", count: 2, lastSelected: 10 },
+      { provider: "openrouter" as const, id: "a", count: 1, lastSelected: 30 },
+      { provider: "lmstudio" as const, id: "b", count: 2, lastSelected: 20 },
+    ];
+    expect(sortModelSelections(rows, "most").map((x) => x.id)).toEqual([
+      "b",
+      "z",
+      "a",
+    ]);
+    expect(sortModelSelections(rows, "recent").map((x) => x.id)).toEqual([
+      "a",
+      "b",
+      "z",
+    ]);
+    expect(sortModelSelections(rows, "model").map((x) => x.id)).toEqual([
+      "a",
+      "b",
+      "z",
+    ]);
+    const original = mergeSettings(undefined);
+    const edited = applySettingsEdit(original, original, {
+      ...original,
+      frequentModelSort: "recent",
+    });
+    expect(
+      mergeSettings(backupPreferences(edited).preferences).frequentModelSort,
+    ).toBe("recent");
+    expect(
+      mergeSettings({ frequentModelSort: "bogus" as never }).frequentModelSort,
+    ).toBe("most");
+  });
+  it("uses inclusive USD per million bounds and excludes unknown prices", () => {
+    const inputs = {
+      inputMin: "1",
+      inputMax: "2",
+      outputMin: "2",
+      outputMax: "4",
+    };
+    const parsed = parsePriceRange(inputs);
+    expect(parsed.error).toBeUndefined();
+    expect(parsed.active).toBe(true);
+    expect(
+      matchesPriceRange(
+        { id: "exact", pricing: { input: 0.000001, output: 0.000004 } },
+        parsed.bounds!,
+      ),
+    ).toBe(true);
+    expect(
+      matchesPriceRange(
+        { id: "expensive", pricing: { input: 0.0000021, output: 0.000002 } },
+        parsed.bounds!,
+      ),
+    ).toBe(false);
+    expect(matchesPriceRange({ id: "unknown" }, parsed.bounds!)).toBe(false);
+    const tiny = parsePriceRange({
+      ...inputs,
+      inputMin: "0",
+      inputMax: "0.00000000000000001",
+      outputMin: "",
+      outputMax: "",
+    });
+    expect(
+      matchesPriceRange(
+        { id: "too-expensive", pricing: { input: 1e-20, output: 0 } },
+        tiny.bounds!,
+      ),
+    ).toBe(false);
+    expect(parsePriceRange({ ...inputs, inputMin: "-1" }).error).toBe(
+      "invalid",
+    );
+    expect(parsePriceRange({ ...inputs, inputMin: "2e3" }).error).toBe(
+      "invalid",
+    );
+    expect(parsePriceRange({ ...inputs, inputMin: "3" }).error).toBe("order");
+    expect(
+      parsePriceRange({
+        inputMin: "",
+        inputMax: "",
+        outputMin: "",
+        outputMax: "",
+      }).active,
+    ).toBe(false);
   });
 });

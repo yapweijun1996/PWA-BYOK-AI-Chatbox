@@ -299,9 +299,11 @@ try {
     .waitFor();
   assert.equal(routerBodies.length, 2);
   assert.ok(routerBodies[1].messages.some(({ content }) => content.includes("attachment contents")));
-  await page.getByRole("button", { name: "Retry", exact: true }).last().click();
+  const failedRouterReply = page.locator(".message.assistant").filter({ hasText: "Authentication failed (HTTP 401)." });
+  await failedRouterReply.getByRole("button", { name: "Retry", exact: true }).click();
   await page.getByRole("dialog", { name: "Retry reply?" }).getByRole("button", { name: "Retry reply", exact: true }).click();
   await page.getByText("OpenRouter answer").waitFor();
+  assert.equal(routerBodies[2].messages.at(-1).content, "Router test", "retry uses the failed response branch");
   const response = page.locator(".message.assistant").filter({ hasText: "OpenRouter answer" });
   await response.locator(".response-inspector > summary").click();
   await response.getByText("$0.0012", { exact: true }).last().waitFor();

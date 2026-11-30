@@ -20,12 +20,19 @@ import {
   Star,
   X,
 } from "lucide-react";
+import { ModelPriceRange } from "./ModelPriceRange";
+import { ModelShortcutManager } from "./ModelShortcutManager";
 import { translate } from "../i18n";
 import type { Locale } from "../i18n";
 import { compactModelName } from "../model-options";
 import {
   matchesPrice,
+  matchesPriceRange,
+  parsePriceRange,
+  sortModelSelections,
   modelKey,
+  type FrequentModelSort,
+  type PriceRangeInputs,
   type ModelPriceFilter,
   type ModelReference,
   type ModelSelection,
@@ -49,6 +56,12 @@ type ModelWindow = {
 };
 const modelPageSize = 30;
 const maxVisibleModels = 150;
+const emptyPriceRange: PriceRangeInputs = {
+  inputMin: "",
+  inputMax: "",
+  outputMin: "",
+  outputMax: "",
+};
 
 export function ModelSelector({
   locale,
@@ -59,6 +72,11 @@ export function ModelSelector({
   favorites,
   selections,
   onToggleFavorite,
+  onMoveFavorite,
+  onRemoveUsage,
+  onClearUsage,
+  frequentSort,
+  onFrequentSort,
   onLoad,
   onSelect,
   onSettings,
@@ -76,6 +94,11 @@ export function ModelSelector({
   favorites: ModelReference[];
   selections: ModelSelection[];
   onToggleFavorite: (provider: ProviderId, id: string) => void;
+  onMoveFavorite: (provider: ProviderId, id: string, direction: -1 | 1) => void;
+  onRemoveUsage: (provider: ProviderId, id: string) => void;
+  onClearUsage: () => Promise<boolean>;
+  frequentSort: FrequentModelSort;
+  onFrequentSort: (value: FrequentModelSort) => void;
   onLoad: (provider: ProviderId) => Promise<ModelOption[]>;
   onSelect: (provider: ProviderId, option: ModelOption) => void;
   onSettings: (provider?: ProviderId) => void;
@@ -117,17 +140,31 @@ export function ModelSelector({
     "all" | "vision" | "reasoning" | "both"
   >("all");
   const [priceFilter, setPriceFilter] = useState<ModelPriceFilter>("all");
+  const [priceRange, setPriceRange] =
+    useState<PriceRangeInputs>(emptyPriceRange);
+  const parsedRange = useMemo(() => parsePriceRange(priceRange), [priceRange]);
   const [scope, setScope] = useState<"all" | "favorites" | "frequent">("all");
   const favoriteKeys = useMemo(
     () => new Set(favorites.map((row) => modelKey(row.provider, row.id))),
     [favorites],
   );
   const frequent = useMemo(
+    () => sortModelSelections(selections, frequentSort),
+    [selections, frequentSort],
+  );
+  const favoriteRank = useMemo(
     () =>
-      [...selections].sort(
-        (a, b) => b.count - a.count || b.lastSelected - a.lastSelected,
+      new Map(
+        favorites.map((row, index) => [modelKey(row.provider, row.id), index]),
       ),
-    [selections],
+    [favorites],
+  );
+  const frequentRank = useMemo(
+    () =>
+      new Map(
+        frequent.map((row, index) => [modelKey(row.provider, row.id), index]),
+      ),
+    [frequent],
   );
   const frequentKeys = useMemo(
     () => new Set(frequent.map((row) => modelKey(row.provider, row.id))),
@@ -173,46 +210,65 @@ export function ModelSelector({
         : [],
     [open, groups],
   );
-  const matches = useMemo(
-    () =>
-      [...indexes]
-        .filter(
-          (group) =>
-            providerFilter === "all" || group.provider === providerFilter,
-        )
-        .sort(
-          (a, b) =>
-            Number(b.provider === provider) - Number(a.provider === provider),
-        )
-        .map((group) => ({
+  const matches = useMemo(() => {
+    const rank = scope === "favorites" ? favoriteRank : frequentRank;
+    return indexes
+      .filter(
+        (group) =>
+          providerFilter === "all" || group.provider === providerFilter,
+      )
+      .map((group) => {
+        const options = searchModelIndex(group.index, keyword).filter(
+          (option) =>
+            !parsedRange.error &&
+            (capabilityFilter === "all" ||
+              (capabilityFilter === "both"
+                ? option.vision === true && option.reasoning === true
+                : option[capabilityFilter] === true)) &&
+            matchesPrice(option, priceFilter) &&
+            (!parsedRange.active ||
+              (parsedRange.bounds !== undefined &&
+                matchesPriceRange(option, parsedRange.bounds))) &&
+            (scope === "all" ||
+              (scope === "favorites" ? favoriteKeys : frequentKeys).has(
+                modelKey(group.provider, option.id),
+              )),
+        );
+        if (scope !== "all")
+          options.sort(
+            (a, b) =>
+              (rank.get(modelKey(group.provider, a.id)) ?? Infinity) -
+              (rank.get(modelKey(group.provider, b.id)) ?? Infinity),
+          );
+        return {
           provider: group.provider,
           updatedAt: group.updatedAt,
           endpoint: group.endpoint,
-          options: searchModelIndex(group.index, keyword).filter(
-            (option) =>
-              (capabilityFilter === "all" ||
-                (capabilityFilter === "both"
-                  ? option.vision === true && option.reasoning === true
-                  : option[capabilityFilter] === true)) &&
-              matchesPrice(option, priceFilter) &&
-              (scope === "all" ||
-                (scope === "favorites" ? favoriteKeys : frequentKeys).has(
-                  modelKey(group.provider, option.id),
-                )),
-          ),
-        })),
-    [
-      indexes,
-      provider,
-      keyword,
-      providerFilter,
-      capabilityFilter,
-      priceFilter,
-      scope,
-      favoriteKeys,
-      frequentKeys,
-    ],
-  );
+          options,
+        };
+      })
+      .sort((a, b) =>
+        scope === "all"
+          ? Number(b.provider === provider) - Number(a.provider === provider)
+          : (rank.get(modelKey(a.provider, a.options[0]?.id ?? "")) ??
+              Infinity) -
+            (rank.get(modelKey(b.provider, b.options[0]?.id ?? "")) ??
+              Infinity),
+      );
+  }, [
+    indexes,
+    provider,
+    keyword,
+    providerFilter,
+    capabilityFilter,
+    priceFilter,
+    parsedRange,
+    scope,
+    favoriteKeys,
+    frequentKeys,
+    favoriteRank,
+    frequentRank,
+  ]);
   const matchCount = matches.reduce(
     (total, group) => total + group.options.length,
     0,
@@ -222,12 +278,16 @@ export function ModelSelector({
     providerFilter !== "all" ||
     capabilityFilter !== "all" ||
     priceFilter !== "all" ||
+    parsedRange.active ||
     scope !== "all";
-  const resultAnnouncement = filtering
-    ? t(
-        matchCount === 1 ? "{count} matching model" : "{count} matching models",
-      ).replace("{count}", String(matchCount))
-    : "";
+  const resultAnnouncement =
+    filtering && !parsedRange.error
+      ? t(
+          matchCount === 1
+            ? "{count} matching model"
+            : "{count} matching models",
+        ).replace("{count}", String(matchCount))
+      : "";
   useLayoutEffect(() => {
     const pending = pendingMore.current;
     if (!pending || !dialog.current?.open) return;
@@ -358,6 +418,7 @@ export function ModelSelector({
           setProviderFilter("all");
           setCapabilityFilter("all");
           setPriceFilter("all");
+          setPriceRange(emptyPriceRange);
           setScope("all");
           setWindows({});
           setAnnouncement("");
@@ -553,6 +614,36 @@ export function ModelSelector({
                   </button>
                 ))}
               </div>
+              <ModelPriceRange
+                locale={locale}
+                priceRange={priceRange}
+                parsedRange={parsedRange}
+                onChange={(value) => {
+                  setPriceRange(value);
+                  setWindows({});
+                }}
+                onClear={() => {
+                  setPriceRange(emptyPriceRange);
+                  setWindows({});
+                }}
+              />
+              <ModelShortcutManager
+                locale={locale}
+                favorites={favorites}
+                selections={selections}
+                frequent={frequent}
+                frequentSort={frequentSort}
+                onToggleFavorite={onToggleFavorite}
+                onMoveFavorite={onMoveFavorite}
+                onRemoveUsage={onRemoveUsage}
+                onClearUsage={onClearUsage}
+                onFrequentSort={(value) => {
+                  onFrequentSort(value);
+                  setWindows({});
+                }}
+                focusSearch={() => search.current?.focus()}
+                announce={setAnnouncement}
+              />
               {!filtering && (favorites.length > 0 || frequent.length > 0) && (
                 <div className="model-quick-lists">
                   {(
@@ -633,7 +724,7 @@ export function ModelSelector({
                   {resultAnnouncement}
                 </p>
               )}
-              {filtering && matchCount === 0 && (
+              {filtering && !parsedRange.error && matchCount === 0 && (
                 <div className="model-empty-results">
                   <p className="hint">
                     {t(
@@ -652,6 +743,7 @@ export function ModelSelector({
                       setProviderFilter("all");
                       setCapabilityFilter("all");
                       setPriceFilter("all");
+                      setPriceRange(emptyPriceRange);
                       setScope("all");
                       setWindows({});
                       search.current?.focus();
@@ -668,13 +760,16 @@ export function ModelSelector({
                   )}
                 </p>
               )}
-              {priceFilter !== "all" && (
-                <p className="hint model-filter-note">
-                  {t(
-                    "Text token prices are provider estimates; other charges may apply. Unknown prices are excluded except in Price unknown.",
-                  )}
-                </p>
-              )}
+              {(priceFilter !== "all" || parsedRange.active) &&
+                !parsedRange.error && (
+                  <p className="hint model-filter-note">
+                    {t(
+                      parsedRange.active
+                        ? "Price ranges require known input and output rates. Other charges may apply."
+                        : "Text token prices are provider estimates; other charges may apply. Unknown prices are excluded except in Price unknown.",
+                    )}
+                  </p>
+                )}
               {matches.map((group) => {
                 const candidate = feedback[group.provider];
                 const groupFeedback =
@@ -875,7 +970,7 @@ export function ModelSelector({
                               : locale === "ms"
                                 ? "ms-MY"
                                 : "en",
-                            { maximumSignificantDigits: 4 },
+                            { maximumSignificantDigits: 8 },
                           ).format(amount * 1_000_000);
                         return (
                           <div className="model-option-row" key={option.id}>

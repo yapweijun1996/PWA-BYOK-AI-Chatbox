@@ -9,11 +9,13 @@ export function sameReplySettings(
   const {
     favoriteModels: _currentFavorites,
     modelSelections: _currentSelections,
+    frequentModelSort: _currentSort,
     ...currentRequestSettings
   } = current;
   const {
     favoriteModels: _capturedFavorites,
     modelSelections: _capturedSelections,
+    frequentModelSort: _capturedSort,
     ...capturedRequestSettings
   } = captured;
   return (

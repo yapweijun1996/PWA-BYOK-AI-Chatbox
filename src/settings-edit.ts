@@ -42,7 +42,8 @@ export function applySettingsEdit(
       | "projects"
       | "localToolsEnabled"
       | "favoriteModels"
-      | "modelSelections",
+      | "modelSelections"
+      | "frequentModelSort",
   >(key: K) {
     if (changed(previous[key], desired[key], current[key]))
       next[key] = desired[key];
@@ -56,6 +57,7 @@ export function applySettingsEdit(
   apply("localToolsEnabled");
   apply("favoriteModels");
   apply("modelSelections");
+  apply("frequentModelSort");
   for (const id of providerIds) {
     if (
       changed(

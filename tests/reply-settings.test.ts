@@ -19,6 +19,12 @@ describe("reply settings consistency", () => {
     };
     expect(sameReplySettings(shortcuts, captured)).toBe(true);
     expect(
+      sameReplySettings(
+        { ...shortcuts, frequentModelSort: "recent" },
+        captured,
+      ),
+    ).toBe(true);
+    expect(
       sameReplySettings({ ...shortcuts, provider: "openai" }, captured),
     ).toBe(false);
     expect(

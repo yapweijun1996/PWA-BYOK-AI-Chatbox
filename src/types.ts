@@ -1,4 +1,4 @@
-import type { ModelReference, ModelSelection } from "./model-preferences";
+import type { FrequentModelSort, ModelReference, ModelSelection } from "./model-preferences";
 export type ProviderId = "gemini" | "openai" | "anthropic" | "openrouter" | "lmstudio";
 import type { Language } from "./i18n";
 import type { RequestOverrides, RequestSnapshot } from "./request-config";
@@ -85,6 +85,7 @@ export type Settings = {
   localToolsEnabled: boolean;
   favoriteModels: ModelReference[];
   modelSelections: ModelSelection[];
+  frequentModelSort: FrequentModelSort;
   providers: Record<ProviderId, ProviderConfig>;
   vaults: Partial<Record<ProviderId, Cipher>>;
 };
@@ -98,6 +99,7 @@ export const defaultSettings: Settings = {
   localToolsEnabled: true,
   favoriteModels: [],
   modelSelections: [],
+  frequentModelSort: "most",
   providers: {
     gemini: {
       id: "gemini",

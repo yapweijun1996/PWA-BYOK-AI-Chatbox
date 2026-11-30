@@ -1,4 +1,5 @@
 import type { ProviderId } from "./types";
+import { moveFavorite, type FrequentModelSort } from "./model-preferences";
 import { effortFor, effortOptions } from "./reasoning-effort";
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
@@ -142,6 +143,14 @@ function App({
       return { favoriteModels: exists ? current.favoriteModels.filter((row) => row.provider !== provider || row.id !== id) : [...current.favoriteModels, { provider, id }] };
     });
   };
+  const moveModelFavorite = (provider: ProviderId, id: string, direction: -1 | 1) => {
+    void saveSettings((current) => ({ favoriteModels: moveFavorite(current.favoriteModels, provider, id, direction) }));
+  };
+  const removeModelUsage = (provider: ProviderId, id: string) => {
+    void saveSettings((current) => ({ modelSelections: current.modelSelections.filter((row) => row.provider !== provider || row.id !== id) }));
+  };
+  const clearModelUsage = () => saveSettings({ modelSelections: [] });
+  const changeFrequentSort = (frequentModelSort: FrequentModelSort) => { void saveSettings({ frequentModelSort }); };
   const messageVersions = useMemo<Map<string, Message[]>>(() => chat ? versionGroups(chat) : new Map(), [chat?.id, chat?.messages, chat?.branchVersion]);
   const [interactionChat, setInteractionChat] = useState<string | null>(null);
   const interactionHold = interactionChat === active;
@@ -394,6 +403,11 @@ function App({
                     favorites={settings.favoriteModels}
                     selections={settings.modelSelections}
                     onToggleFavorite={toggleModelFavorite}
+                    onMoveFavorite={moveModelFavorite}
+                    onRemoveUsage={removeModelUsage}
+                    onClearUsage={clearModelUsage}
+                    frequentSort={settings.frequentModelSort}
+                    onFrequentSort={changeFrequentSort}
                     onLoad={loadCatalog}
                     onSelect={selectModel}
                     onSettings={(target) => target ? openProvider(target) : openSettings()}
@@ -424,7 +438,7 @@ function App({
         {showingSettings && <SettingsView workspace={workspace} virtualExperiment={virtualExperiment} onVirtualExperiment={setVirtualExperiment} />}
       </main>
       {messageAction && messageAction.chatId === chat?.id && (
-        <MessageActionDialog locale={locale} kind={messageAction.kind} current={effective.config} original={messageAction.message.request} branchCount={branchDescendants(chat, messageAction.message.id).size} groups={modelGroups} favorites={settings.favoriteModels} selections={settings.modelSelections} onToggleFavorite={toggleModelFavorite} onLoad={loadCatalog} autoFocusSearch={desktopInput} onSettings={(target) => { closeMessageAction(false); if (target) openProvider(target); else openSettings(); }} snapshotFor={retrySnapshotFor} unavailableReason={retryUnavailableReason} onClose={() => closeMessageAction(true)} onConfirm={(original) => {
+        <MessageActionDialog locale={locale} kind={messageAction.kind} current={effective.config} original={messageAction.message.request} branchCount={branchDescendants(chat, messageAction.message.id).size} groups={modelGroups} favorites={settings.favoriteModels} selections={settings.modelSelections} onToggleFavorite={toggleModelFavorite} onMoveFavorite={moveModelFavorite} onRemoveUsage={removeModelUsage} onClearUsage={clearModelUsage} frequentSort={settings.frequentModelSort} onFrequentSort={changeFrequentSort} onLoad={loadCatalog} autoFocusSearch={desktopInput} onSettings={(target) => { closeMessageAction(false); if (target) openProvider(target); else openSettings(); }} snapshotFor={retrySnapshotFor} unavailableReason={retryUnavailableReason} onClose={() => closeMessageAction(true)} onConfirm={(original) => {
           const action = messageAction;
           closeMessageAction(false);
           if (action.kind === "retry") { if (retryInProgress.current) return; retryInProgress.current = true; void retry(original, action.message.id).catch(() => setNotice("Something went wrong.")).finally(() => { retryInProgress.current = false; }); }

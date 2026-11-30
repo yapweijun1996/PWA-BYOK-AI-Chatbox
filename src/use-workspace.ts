@@ -626,6 +626,7 @@ export function useWorkspace({
       provider: settings.provider,
       favoriteModels: settings.favoriteModels,
       modelSelections: settings.modelSelections,
+      frequentModelSort: settings.frequentModelSort,
     },
     searchMode,
     setSearchMode,
