@@ -745,6 +745,15 @@ select:focus-visible {
   color: var(--color-text);
 }
 .model-search-block { display: grid; gap: 6px; min-width: 0; }
+.model-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.model-filters label { display: grid; gap: 3px; min-width: 0; color: var(--color-muted); font-size: var(--font-caption); }
+.model-filters select { width: 100%; min-width: 0; min-height: 44px; padding: 6px; color: var(--color-text); background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-small); }
+.model-cache-info, .model-filter-note { margin: 6px 4px; color: var(--color-muted); font-size: var(--font-caption); line-height: 1.45; overflow-wrap: anywhere; }
+.model-empty-results { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.model-empty-results p { margin: 0; flex: 1 1 180px; }
+.model-empty-results button, .model-error-settings { min-height: 44px; }
+.model-error-settings { padding: 4px 0; border: 0; text-align: start; color: var(--color-accent); background: transparent; text-decoration: underline; cursor: pointer; }
+
 .model-keyboard-hint { margin: 0; color: var(--color-muted); font-size: var(--font-caption); line-height: 1.4; }
 .model-results {
   min-height: 0;

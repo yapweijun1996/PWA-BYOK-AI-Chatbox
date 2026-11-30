@@ -12,6 +12,20 @@ export function resolveLanguage(
     : preference;
 }
 export const zh: Record<string, string> = {
+  "Capability": "能力",
+  "Filter by provider": "按服务商筛选",
+  "All providers": "所有服务商",
+  "Filter by capability": "按能力筛选",
+  "All capabilities": "所有能力",
+  "Image input listed": "列出图像输入",
+  "Reasoning listed": "列出推理能力",
+  "Clear search and filters": "清除搜索和筛选",
+  "Only models with this capability listed are shown; missing information means unknown.": "仅显示列出此能力的模型；缺少信息表示未知。",
+  "Catalog updated {time}.": "目录更新时间：{time}。",
+  "Refresh recommended after 30 minutes.": "已超过 30 分钟，建议刷新。",
+  "Refresh recommended after 30 minutes; cached until page reload.": "建议 30 分钟后刷新；缓存保留至页面重新加载。",
+  "Cached until page reload.": "缓存保留至页面重新加载。",
+  "Open settings for {provider}": "打开 {provider} 的设置",
   "Retry loading": "重试加载",
   "Loading models. Existing models remain available.": "正在加载模型，已有模型仍可使用。",
   "Received one model. Listing does not confirm model access.": "已收到 1 个模型。模型列表不代表账户一定有权使用。",

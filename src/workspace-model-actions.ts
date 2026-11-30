@@ -90,7 +90,7 @@ export function createModelActions({ settings, config, effective, view, chat, ed
     workspaceSignal.throwIfAborted();
     setCatalogs((current) => ({
       ...current,
-      [provider]: { endpoint: target.endpoint, options },
+      [provider]: { endpoint: target.endpoint, options, updatedAt: Date.now() },
     }));
     return options;
   };

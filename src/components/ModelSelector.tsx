@@ -22,6 +22,7 @@ import {
 import { translate } from "../i18n";
 import type { Locale } from "../i18n";
 import { compactModelName } from "../model-options";
+import { catalogRefreshRecommended } from "../model-catalog-freshness";
 import { indexModels, searchModelIndex } from "../model-search";
 import type { ModelOption } from "../model-options";
 import { labels } from "../types";
@@ -30,6 +31,7 @@ import type { ProviderId } from "../types";
 export type ModelGroup = {
   provider: ProviderId;
   endpoint?: string;
+  updatedAt?: number;
   options: ModelOption[];
 };
 type ModelWindow = {
@@ -62,7 +64,7 @@ export function ModelSelector({
   groups: ModelGroup[];
   onLoad: (provider: ProviderId) => Promise<ModelOption[]>;
   onSelect: (provider: ProviderId, option: ModelOption) => void;
-  onSettings: () => void;
+  onSettings: (provider?: ProviderId) => void;
   triggerRef?: RefObject<HTMLButtonElement | null>;
   topbarStatus?: string;
   modelId?: string;
@@ -94,6 +96,13 @@ export function ModelSelector({
   const searchHelpId = useId();
   const keyboardHelpId = useId();
   const [query, setQuery] = useState("");
+  const [providerFilter, setProviderFilter] = useState<ProviderId | "all">(
+    "all",
+  );
+  const [capabilityFilter, setCapabilityFilter] = useState<
+    "all" | "vision" | "reasoning"
+  >("all");
+  const [now, setNow] = useState(Date.now);
   const [feedback, setFeedback] = useState<
     Partial<
       Record<
@@ -113,6 +122,12 @@ export function ModelSelector({
     Partial<Record<ProviderId, ModelWindow>>
   >({});
   const [announcement, setAnnouncement] = useState("");
+  useEffect(() => {
+    if (!open) return;
+    setNow(Date.now());
+    const timer = window.setInterval(() => setNow(Date.now()), 60_000);
+    return () => window.clearInterval(timer);
+  }, [open]);
   const name = selected ? compactModelName(selected) : t("Choose model");
   const keyword = query.trim();
   const indexes = useMemo(
@@ -120,6 +135,8 @@ export function ModelSelector({
       open
         ? groups.map((group) => ({
             provider: group.provider,
+            updatedAt: group.updatedAt,
+            endpoint: group.endpoint,
             index: indexModels(group.provider, group.options),
           }))
         : [],
@@ -128,21 +145,32 @@ export function ModelSelector({
   const matches = useMemo(
     () =>
       [...indexes]
+        .filter(
+          (group) =>
+            providerFilter === "all" || group.provider === providerFilter,
+        )
         .sort(
           (a, b) =>
             Number(b.provider === provider) - Number(a.provider === provider),
         )
         .map((group) => ({
           provider: group.provider,
-          options: searchModelIndex(group.index, keyword),
+          updatedAt: group.updatedAt,
+          endpoint: group.endpoint,
+          options: searchModelIndex(group.index, keyword).filter(
+            (option) =>
+              capabilityFilter === "all" || option[capabilityFilter] === true,
+          ),
         })),
-    [indexes, provider, keyword],
+    [indexes, provider, keyword, providerFilter, capabilityFilter],
   );
   const matchCount = matches.reduce(
     (total, group) => total + group.options.length,
     0,
   );
-  const resultAnnouncement = keyword
+  const filtering =
+    Boolean(keyword) || providerFilter !== "all" || capabilityFilter !== "all";
+  const resultAnnouncement = filtering
     ? t(
         matchCount === 1 ? "{count} matching model" : "{count} matching models",
       ).replace("{count}", String(matchCount))
@@ -274,6 +302,8 @@ export function ModelSelector({
         aria-controls={id}
         onClick={() => {
           setQuery("");
+          setProviderFilter("all");
+          setCapabilityFilter("all");
           setWindows({});
           setAnnouncement("");
           restoreFocus.current = true;
@@ -361,6 +391,45 @@ export function ModelSelector({
                   }
                 }}
               />
+              <div className="model-filters">
+                <label>
+                  {t("Provider")}
+                  <select
+                    aria-label={t("Filter by provider")}
+                    value={providerFilter}
+                    onChange={(event) => {
+                      setProviderFilter(
+                        event.target.value as ProviderId | "all",
+                      );
+                      setWindows({});
+                    }}
+                  >
+                    <option value="all">{t("All providers")}</option>
+                    {groups.map((group) => (
+                      <option key={group.provider} value={group.provider}>
+                        {labels[group.provider]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  {t("Capability")}
+                  <select
+                    aria-label={t("Filter by capability")}
+                    value={capabilityFilter}
+                    onChange={(event) => {
+                      setCapabilityFilter(
+                        event.target.value as "all" | "vision" | "reasoning",
+                      );
+                      setWindows({});
+                    }}
+                  >
+                    <option value="all">{t("All capabilities")}</option>
+                    <option value="vision">{t("Image input listed")}</option>
+                    <option value="reasoning">{t("Reasoning listed")}</option>
+                  </select>
+                </label>
+              </div>
               <p
                 id={keyboardHelpId}
                 className={
@@ -397,24 +466,44 @@ export function ModelSelector({
                   )}
                 </p>
               </details>
-              {keyword && (
+              {filtering && (
                 <p className="hint model-match-count" aria-hidden="true">
                   {resultAnnouncement}
                 </p>
               )}
-              {keyword && matchCount === 0 && (
-                <p className="hint">
+              {filtering && matchCount === 0 && (
+                <div className="model-empty-results">
+                  <p className="hint">
+                    {t(
+                      "No matching models in loaded lists. Change the search or load a provider.",
+                    )}
+                  </p>
+                  <button
+                    type="button"
+                    className="secondary"
+                    onClick={() => {
+                      setQuery("");
+                      setProviderFilter("all");
+                      setCapabilityFilter("all");
+                      setWindows({});
+                      search.current?.focus();
+                    }}
+                  >
+                    {t("Clear search and filters")}
+                  </button>
+                </div>
+              )}
+              {capabilityFilter !== "all" && (
+                <p className="hint model-filter-note">
                   {t(
-                    "No matching models in loaded lists. Change the search or load a provider.",
+                    "Only models with this capability listed are shown; missing information means unknown.",
                   )}
                 </p>
               )}
               {matches.map((group) => {
                 const candidate = feedback[group.provider];
                 const groupFeedback =
-                  candidate?.endpoint ===
-                  groups.find((item) => item.provider === group.provider)
-                    ?.endpoint
+                  candidate?.endpoint === group.endpoint
                     ? candidate
                     : undefined;
                 const feedbackId = `${id}-${group.provider}-load-feedback`;
@@ -494,6 +583,29 @@ export function ModelSelector({
                             )}
                       </button>
                     </div>
+                    {group.updatedAt !== undefined && (
+                      <p className="model-cache-info">
+                        {t("Catalog updated {time}.").replace(
+                          "{time}",
+                          new Intl.DateTimeFormat(
+                            locale === "zh-CN"
+                              ? "zh-CN"
+                              : locale === "ms"
+                                ? "ms-MY"
+                                : "en",
+                            { dateStyle: "medium", timeStyle: "short" },
+                          ).format(group.updatedAt),
+                        )}{" "}
+                        {catalogRefreshRecommended(group.updatedAt, now)
+                          ? t("Refresh recommended after 30 minutes.")
+                          : t(
+                              "Refresh recommended after 30 minutes; cached until page reload.",
+                            )}
+                        {catalogRefreshRecommended(group.updatedAt, now) && (
+                          <> {t("Cached until page reload.")}</>
+                        )}
+                      </p>
+                    )}
                     {groupFeedback && (
                       <div
                         id={feedbackId}
@@ -536,6 +648,22 @@ export function ModelSelector({
                                 "The existing list was not changed. Retry or check provider settings.",
                               )}
                             </p>
+                          )}
+                          {groupFeedback.status === "error" && (
+                            <button
+                              className="model-error-settings"
+                              type="button"
+                              onClick={() => {
+                                restoreFocus.current = false;
+                                dialog.current?.close();
+                                onSettings(group.provider);
+                              }}
+                            >
+                              {t("Open settings for {provider}").replace(
+                                "{provider}",
+                                labels[group.provider],
+                              )}
+                            </button>
                           )}
                         </div>
                       </div>

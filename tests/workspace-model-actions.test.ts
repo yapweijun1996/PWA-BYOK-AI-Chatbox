@@ -51,6 +51,7 @@ describe("workspace model actions", () => {
     await createModelActions(deps).loadCatalog("lmstudio");
     expect(listModels).toHaveBeenCalledWith(deps.settings.providers.lmstudio, "", deps.signal);
     expect(getCatalogs().lmstudio?.options).toEqual([{ id: "new-model" }]);
+    expect(getCatalogs().lmstudio?.updatedAt).toBeGreaterThan(0);
   });
   it("does not publish a catalog after the workspace is cancelled", async () => {
     const { deps, controller, getCatalogs } = setup();

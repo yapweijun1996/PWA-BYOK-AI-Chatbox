@@ -31,7 +31,7 @@ export function MessageActionDialog({
   onConfirm: (original?: RequestSnapshot) => void;
   groups: ModelGroup[];
   onLoad: (provider: ProviderId) => Promise<ModelOption[]>;
-  onSettings: () => void;
+  onSettings: (provider?: ProviderId) => void;
   snapshotFor: (provider: ProviderId, option: ModelOption) => RequestSnapshot;
   unavailableReason: (snapshot?: RequestSnapshot) => string | undefined;
   autoFocusSearch: boolean;

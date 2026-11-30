@@ -1,6 +1,20 @@
 import { msExtra } from "./i18n-ms-extra";
 // Browser-local Malay translations. Unknown entries fall back to the English source.
 export const ms: Record<string, string> = {
+  "Capability": "Keupayaan",
+  "Filter by provider": "Tapis mengikut penyedia",
+  "All providers": "Semua penyedia",
+  "Filter by capability": "Tapis mengikut keupayaan",
+  "All capabilities": "Semua keupayaan",
+  "Image input listed": "Input imej disenaraikan",
+  "Reasoning listed": "Penaakulan disenaraikan",
+  "Clear search and filters": "Kosongkan carian dan penapis",
+  "Only models with this capability listed are shown; missing information means unknown.": "Hanya model yang menyenaraikan keupayaan ini ditunjukkan; maklumat tiada bermaksud tidak diketahui.",
+  "Catalog updated {time}.": "Katalog dikemas kini {time}.",
+  "Refresh recommended after 30 minutes.": "Muat semula disyorkan selepas 30 minit.",
+  "Refresh recommended after 30 minutes; cached until page reload.": "Muat semula disyorkan selepas 30 minit; cache sehingga halaman dimuat semula.",
+  "Cached until page reload.": "Cache sehingga halaman dimuat semula.",
+  "Open settings for {provider}": "Buka tetapan untuk {provider}",
   "Retry loading": "Cuba muat semula",
   "Loading models. Existing models remain available.": "Memuatkan model. Model sedia ada masih tersedia.",
   "Received one model. Listing does not confirm model access.": "Menerima satu model. Senarai tidak mengesahkan akses model.",
