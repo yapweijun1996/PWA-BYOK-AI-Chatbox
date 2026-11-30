@@ -49,6 +49,8 @@ try {
   assert.equal(unavailableNode.properties?.find(property => property.name === "focusable")?.value?.value, true);
   await axSession.detach();
   await missingKey.getByText("API key or provider connection is unavailable. Configure the provider to use this model.").waitFor();
+  assert.equal(await missingKey.locator(".model-unavailable svg").count(), 1, "unavailable models show a visible status icon");
+  assert.equal(await missingKey.evaluate(element => element.scrollWidth <= element.clientWidth + 1), true, "unavailable reason wraps within the model row");
   assert.equal(await missingKey.getAttribute("aria-disabled"), "true");
   const missingReason = await missingKey.getAttribute("aria-describedby");
   assert.match(await page.evaluate(id => document.getElementById(id)?.textContent ?? "", missingReason), /API key or provider connection/);

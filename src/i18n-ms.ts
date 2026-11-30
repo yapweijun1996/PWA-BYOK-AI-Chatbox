@@ -275,6 +275,7 @@ export const ms: Record<string, string> = {
   "Current model": "Model semasa",
   "Original model": "Model asal",
   "Selected model": "Model dipilih",
+  "Selected": "Dipilih",
   "Choose another model": "Pilih model lain",
   "Choose a model before retrying.": "Pilih model sebelum mencuba semula.",
   "API key or provider connection is unavailable. Configure the provider to use this model.": "Kunci API atau sambungan penyedia tidak tersedia. Konfigurasikan penyedia untuk menggunakan model ini.",

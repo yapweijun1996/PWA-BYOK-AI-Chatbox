@@ -1,6 +1,6 @@
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
-import { Check, ChevronDown, Sparkles, X } from "lucide-react";
+import { Check, ChevronDown, CircleAlert, Cpu, Layers2, Sparkles, X } from "lucide-react";
 import { translate, translateNotice } from "../i18n";
 import type { Locale } from "../i18n";
 import { compactModelName } from "../model-options";
@@ -212,7 +212,9 @@ export function ModelSelector({
               </p>
             )}
             {matches
-              .map((group) => (
+              .map((group) => {
+                const modelCountLabel = t(group.options.length === 1 ? "{count} model" : "{count} models").replace("{count}", String(group.options.length));
+                return (
                 <section
                   key={group.provider}
                   aria-label={labels[group.provider]}
@@ -220,9 +222,9 @@ export function ModelSelector({
                   data-provider={group.provider}
                 >
                   <div className="model-group-heading">
-                    <h3>{labels[group.provider]} <span className="model-count">{t(group.options.length === 1 ? "{count} model" : "{count} models").replace("{count}", String(group.options.length))}</span></h3>
+                    <div className="model-group-identity"><span className="model-group-icon" aria-hidden="true"><Layers2 size={15} /></span><h3>{labels[group.provider]}</h3><span className="model-count"><span className="model-count-full" aria-hidden="true">{modelCountLabel}</span><span className="model-count-short" aria-hidden="true">{group.options.length}</span><span className="visually-hidden">{modelCountLabel}</span></span></div>
                       <button
-                        className="secondary"
+                        className="secondary model-load"
                         type="button"
                         aria-disabled={Boolean(loading)}
                         aria-label={`${t(loading === group.provider ? "Loading models…" : "Load models")} · ${labels[group.provider]}`}
@@ -263,10 +265,11 @@ export function ModelSelector({
                           }
                         }}
                       >
-                        <span>
+                        <span className="model-option-icon" aria-hidden="true"><Cpu size={16} /></span>
+                        <span className="model-option-content">
                           <strong>{optionName}</strong>
-                          <code>{option.id}</code>
-                          {unavailable && <small id={reasonId}>{t(unavailable)}</small>}
+                          {optionName !== option.id && <code>{option.id}</code>}
+                          {unavailable && <small id={reasonId} className="model-unavailable"><CircleAlert size={14} aria-hidden="true" />{t(unavailable)}</small>}
                           {(option.vision || option.reasoning) && (
                             <small id={capabilitiesId} className="model-capabilities">
                               {[
@@ -278,13 +281,14 @@ export function ModelSelector({
                             </small>
                           )}
                         </span>
-                        {active && <Check size={18} aria-hidden="true" />}
+                        {active && <span className="model-option-selected" aria-hidden="true"><Check size={14} />{t("Selected")}</span>}
                       </button>
                     );
                   })}
                   {group.options.length > (limits[group.provider] ?? 30) && <button type="button" className="secondary model-show-more" aria-label={`${t("Show more models")} · ${labels[group.provider]}`} onClick={() => { const offset = limits[group.provider] ?? 30; pendingMore.current = { provider: group.provider, offset }; setLimits(current => ({ ...current, [group.provider]: offset + 30 })); setAnnouncement(t("Showing {shown} of {total} models for {provider}.").replace("{shown}", String(Math.min(offset + 30, group.options.length))).replace("{total}", String(group.options.length)).replace("{provider}", labels[group.provider])); }}>{t("Show more models")}</button>}
                 </section>
-              ))}
+                );
+              })}
           </div>
           <button
             className="secondary model-settings"

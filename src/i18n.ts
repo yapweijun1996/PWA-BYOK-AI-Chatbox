@@ -204,6 +204,7 @@ export const zh: Record<string, string> = {
   "Current model": "当前模型",
   "Original model": "原模型",
   "Selected model": "所选模型",
+  "Selected": "已选择",
   "Choose another model": "选择其他模型",
   "Choose a model before retrying.": "重试前请选择模型。",
   "API key or provider connection is unavailable. Configure the provider to use this model.": "API 密钥或服务商连接不可用，请先配置服务商。",

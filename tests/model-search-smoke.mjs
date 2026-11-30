@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
 import { chromePath } from "./browser-launch.mjs";
 import { waitForSavedSettings } from "./browser-storage.mjs";
+import Color from "colorjs.io";
 
 const browser = await chromium.launch({ executablePath: chromePath(), headless: true, args: ["--no-sandbox"] });
 try {
@@ -9,7 +10,7 @@ try {
   let loads = 0;
   await page.route("http://localhost:1234/v1/models", async route => {
     loads++;
-    const data = Array.from({ length: 65 }, (_, i) => ({ id: `vendor/model-${String(i).padStart(3, "0")}`, name: `Example ${i}` }));
+    const data = Array.from({ length: 65 }, (_, i) => ({ id: `vendor/model-${String(i).padStart(3, "0")}`, name: i === 64 ? "Example 64 exceptionally long model name for responsive layout" : `Example ${i}` }));
     data.push({ id: "vendor/special", name: "Special Choice" });
     await route.fulfill({ headers: { "Access-Control-Allow-Origin": "*" }, json: { data } });
   });
@@ -25,6 +26,33 @@ try {
   const search = dialog.getByRole("searchbox", { name: "Search models" });
   const local = dialog.getByRole("region", { name: "LM Studio" });
   assert.equal(await dialog.locator(".model-results section").first().getAttribute("aria-label"), "LM Studio");
+  const selected = local.locator('.model-option[aria-current="true"]');
+  await selected.locator(".model-option-selected").getByText("Selected", { exact: true }).waitFor();
+  assert.equal(await selected.locator(".model-option-content code").count(), 0, "identical model names and IDs should not repeat");
+  for (const theme of ["light", "dark"]) {
+    const colors = await selected.evaluate((element, themeName) => {
+      document.documentElement.dataset.theme = themeName;
+      const label = element.querySelector(".model-option-selected");
+      const content = element.querySelector(".model-option-content");
+      const group = element.closest("section").querySelector(".model-group-heading");
+      const groupTitle = group.querySelector("h3"), count = group.querySelector(".model-count"), load = group.querySelector("button");
+      const row = element.getBoundingClientRect(), text = content.getBoundingClientRect(), badge = label.getBoundingClientRect();
+      return { foreground: getComputedStyle(label).color, background: getComputedStyle(element).backgroundColor, groupForeground: getComputedStyle(groupTitle).color, groupBackground: getComputedStyle(group).backgroundColor, countForeground: getComputedStyle(count).color, countBackground: getComputedStyle(count).backgroundColor, loadForeground: getComputedStyle(load).color, rowRight: row.right, textRight: text.right, badgeLeft: badge.left, badgeRight: badge.right, scroll: element.scrollWidth, width: element.clientWidth };
+    }, theme);
+    assert.ok(new Color(colors.foreground).contrast(new Color(colors.background), "WCAG21") >= 4.5, `${theme}: selected text contrast`);
+    assert.ok(new Color(colors.groupForeground).contrast(new Color(colors.groupBackground), "WCAG21") >= 4.5, `${theme}: provider heading contrast`);
+    assert.ok(new Color(colors.countForeground).contrast(new Color(colors.countBackground), "WCAG21") >= 4.5, `${theme}: model count contrast`);
+    assert.ok(new Color(colors.loadForeground).contrast(new Color(colors.groupBackground), "WCAG21") >= 4.5, `${theme}: load action contrast`);
+    assert.ok(colors.textRight <= colors.badgeLeft + 1 && colors.badgeRight <= colors.rowRight + 1 && colors.scroll <= colors.width + 1, `${theme}: model row should fit without overlap`);
+  }
+  await page.evaluate(() => { document.documentElement.dataset.theme = "light"; });
+  await page.emulateMedia({ forcedColors: "active" });
+  assert.equal(await selected.evaluate(element => getComputedStyle(element).borderTopWidth), "2px", "selected state remains distinct in forced colors");
+  await page.emulateMedia({ forcedColors: "none" });
+  const accessibility = await page.context().newCDPSession(page);
+  const tree = await accessibility.send("Accessibility.getFullAXTree");
+  assert.ok(tree.nodes.some(node => node.role?.value === "StaticText" && node.name?.value === "1 model"), "compact visual count keeps a complete accessible label");
+  await accessibility.detach();
   await dialog.getByText("Search covers configured and loaded models. Load a provider to search its list.").waitFor();
   await search.fill("special LM studio");
   assert.equal(loads, 0, "search must not load a remote catalog automatically");
@@ -34,7 +62,7 @@ try {
   assert.equal(await dialog.locator(".model-match-count").innerText(), "1 matching model");
   assert.equal(loads, 1);
   assert.equal(await search.inputValue(), "special LM studio");
-  await local.getByText("1 model", { exact: true }).waitFor();
+  assert.equal(await local.locator(".model-count .visually-hidden").textContent(), "1 model");
   assert.equal(await local.locator(".model-option").count(), 1);
   await search.fill("");
   assert.equal(await local.locator(".model-option").count(), 30);
@@ -47,6 +75,16 @@ try {
   assert.ok(metrics.scroll <= metrics.width + 1, "mobile selector should not overflow horizontally");
   await local.getByRole("button", { name: /Example 64/ }).click();
   assert.match(await page.locator(".composer .model-pill").getAttribute("title"), /model-064/);
+  await page.locator(".composer .model-pill").click();
+  await search.fill("model-064");
+  const longSelected = local.locator('.model-option[aria-current="true"]');
+  await longSelected.getByText("Example 64 exceptionally long model name for responsive layout", { exact: true }).waitFor();
+  const longLayout = await longSelected.evaluate(element => {
+    const row = element.getBoundingClientRect(), text = element.querySelector(".model-option-content").getBoundingClientRect(), badge = element.querySelector(".model-option-selected").getBoundingClientRect();
+    return { right: row.right, textRight: text.right, badgeLeft: badge.left, badgeRight: badge.right, scroll: element.scrollWidth, width: element.clientWidth };
+  });
+  assert.ok(longLayout.textRight <= longLayout.badgeLeft + 1 && longLayout.badgeRight <= longLayout.right + 1 && longLayout.scroll <= longLayout.width + 1, "long selected model names must wrap without clipping");
+  await dialog.getByRole("button", { name: "Close model selector" }).click();
   for (const [language, searchLabel] of [["ms", "Cari model"], ["zh-CN", "搜索模型"]]) {
     await page.locator(".topbar-more summary").click();
     await page.locator(".topbar-more .topbar-menu-select select").first().selectOption(language);
