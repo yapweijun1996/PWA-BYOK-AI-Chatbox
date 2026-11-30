@@ -197,7 +197,7 @@ try {
     await dialog.getByText("other-model", { exact: true }).count(),
     0,
   );
-  await dialog.getByRole("button", { name: /preview/ }).click();
+  await dialog.locator(".model-option").filter({ hasText: /preview/ }).click();
   await dialog.waitFor({ state: "hidden" });
   assert.equal(await selector.getAttribute("title"), modelId);
   await selector.press("Enter");
@@ -488,7 +488,7 @@ try {
     .getByRole("region", { name: "OpenRouter" })
     .getByRole("button", { name: "Load models" })
     .click();
-  await dialog.getByRole("button", { name: /Vision and Reasoning/ }).click();
+  await dialog.locator(".model-option").filter({ hasText: /Vision and Reasoning/ }).click();
   await form
     .getByText("Set up a model and provider credentials before sending.")
     .waitFor();
@@ -523,7 +523,7 @@ try {
     }
   }
   await selector.click();
-  await dialog.getByRole("button", { name: /Basic Text/ }).click();
+  await dialog.locator(".model-option").filter({ hasText: /Basic Text/ }).click();
   assert.equal(await reasoning.count(), 0);
   assert.equal(await send.isDisabled(), true);
   await page.getByRole("button", { name: "Remove paste.png" }).click();

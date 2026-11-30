@@ -161,7 +161,7 @@ try {
   await trigger.click();
   const search = dialog.getByRole("searchbox", { name: "Search models" });
   await search.fill("vendor model-4999");
-  const last = local.getByRole("button", { name: /Model 4999/ });
+  const last = local.locator(".model-option").filter({ hasText: /Model 4999/ });
   await last.waitFor();
   assert.equal(await local.locator(".model-option").count(), 1);
   assert.equal(localLoads, 1, "reopening and searching use the cached catalog");

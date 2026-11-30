@@ -74,6 +74,7 @@ try {
     "tests/model-large-catalog-smoke.mjs",
     "tests/model-catalog-feedback-smoke.mjs",
     "tests/model-catalog-controls-smoke.mjs",
+    "tests/model-favorites-smoke.mjs",
     "tests/branching-smoke.mjs",
     "tests/branch-isolation-smoke.mjs",
     "tests/search-branches-smoke.mjs",

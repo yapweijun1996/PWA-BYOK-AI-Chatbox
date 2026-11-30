@@ -22,6 +22,18 @@ export function useModelCatalog(
         const { model, endpoint } = settings.providers[provider];
         const catalog = catalogs[provider];
         const options = catalog?.endpoint === endpoint ? catalog.options : [];
+        const saved = [
+          ...settings.favoriteModels,
+          ...settings.modelSelections,
+        ].filter((item) => item.provider === provider);
+        const known = new Set(options.map(({ id }) => id));
+        const missing: ModelOption[] = saved
+          .filter(({ id }) => {
+            if (known.has(id) || id === model) return false;
+            known.add(id);
+            return true;
+          })
+          .map(({ id }) => ({ id }));
         return {
           provider,
           endpoint,
@@ -29,11 +41,16 @@ export function useModelCatalog(
             catalog?.endpoint === endpoint ? catalog.updatedAt : undefined,
           options:
             model && !options.some(({ id }) => id === model)
-              ? [{ id: model }, ...options]
-              : options,
+              ? [{ id: model }, ...missing, ...options]
+              : [...missing, ...options],
         };
       }),
-    [catalogs, settings.providers],
+    [
+      catalogs,
+      settings.providers,
+      settings.favoriteModels,
+      settings.modelSelections,
+    ],
   );
   const models =
     modelGroups.find(({ provider }) => provider === config.id)?.options || [];

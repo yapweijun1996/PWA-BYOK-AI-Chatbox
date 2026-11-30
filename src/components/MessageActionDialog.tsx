@@ -6,6 +6,7 @@ import type { RequestSnapshot } from "../request-config";
 import { ModelSelector, type ModelGroup } from "./ModelSelector";
 import type { ModelOption } from "../model-options";
 import type { ProviderId } from "../types";
+import type { ModelReference, ModelSelection } from "../model-preferences";
 
 export function MessageActionDialog({
   locale,
@@ -16,6 +17,9 @@ export function MessageActionDialog({
   onClose,
   onConfirm,
   groups,
+  favorites,
+  selections,
+  onToggleFavorite,
   onLoad,
   onSettings,
   snapshotFor,
@@ -30,6 +34,9 @@ export function MessageActionDialog({
   onClose: () => void;
   onConfirm: (original?: RequestSnapshot) => void;
   groups: ModelGroup[];
+  favorites: ModelReference[];
+  selections: ModelSelection[];
+  onToggleFavorite: (provider: ProviderId, id: string) => void;
   onLoad: (provider: ProviderId) => Promise<ModelOption[]>;
   onSettings: (provider?: ProviderId) => void;
   snapshotFor: (provider: ProviderId, option: ModelOption) => RequestSnapshot;
@@ -138,7 +145,7 @@ export function MessageActionDialog({
               )}
             </fieldset>
             <div className="retry-model-selector">
-              <ModelSelector locale={locale} autoFocusSearch={autoFocusSearch} triggerLabel="Choose another model" provider={selected?.provider ?? current.id} selected={{ id: selected?.model ?? current.model }} groups={groups} onLoad={onLoad} onSelect={chooseModel} unavailableReason={(provider, option) => unavailableReason(snapshotFor(provider, option))} onSettings={onSettings} />
+              <ModelSelector locale={locale} autoFocusSearch={autoFocusSearch} triggerLabel="Choose another model" provider={selected?.provider ?? current.id} selected={{ id: selected?.model ?? current.model }} groups={groups} favorites={favorites} selections={selections} onToggleFavorite={onToggleFavorite} onLoad={onLoad} onSelect={chooseModel} unavailableReason={(provider, option) => unavailableReason(snapshotFor(provider, option))} onSettings={onSettings} />
             </div>
             {distinctOriginal && (
               <p className="hint retry-note">

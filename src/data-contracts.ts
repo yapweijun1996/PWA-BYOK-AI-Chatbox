@@ -1,3 +1,4 @@
+import { cleanFavorites, cleanSelections } from "./model-preferences";
 import { cleanModelEfforts, effortFor } from "./reasoning-effort";
 import { defaultSettings, providerIds } from "./types";
 import { attachmentByteLimit } from "./attachments";
@@ -77,6 +78,8 @@ export function mergeSettings(
     provider,
     theme,
     localToolsEnabled: input?.localToolsEnabled !== false,
+    favoriteModels: cleanFavorites(input?.favoriteModels),
+    modelSelections: cleanSelections(input?.modelSelections),
     sidebarCollapsed: input?.sidebarCollapsed === true,
     sidebarWidth: normalizeSidebarWidth(input?.sidebarWidth),
     projects: mergeProjects(
@@ -126,6 +129,8 @@ export function backupPreferences(settings: Settings) {
       theme: settings.theme,
       language: settings.language,
       localToolsEnabled: settings.localToolsEnabled,
+      favoriteModels: cleanFavorites(settings.favoriteModels),
+      modelSelections: cleanSelections(settings.modelSelections),
       sidebarWidth: settings.sidebarWidth,
       sidebarCollapsed: settings.sidebarCollapsed,
       providers,

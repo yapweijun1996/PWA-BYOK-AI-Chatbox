@@ -17,11 +17,19 @@ import {
   Layers2,
   LoaderCircle,
   Sparkles,
+  Star,
   X,
 } from "lucide-react";
 import { translate } from "../i18n";
 import type { Locale } from "../i18n";
 import { compactModelName } from "../model-options";
+import {
+  matchesPrice,
+  modelKey,
+  type ModelPriceFilter,
+  type ModelReference,
+  type ModelSelection,
+} from "../model-preferences";
 import { catalogRefreshRecommended } from "../model-catalog-freshness";
 import { indexModels, searchModelIndex } from "../model-search";
 import type { ModelOption } from "../model-options";
@@ -48,6 +56,9 @@ export function ModelSelector({
   provider,
   selected,
   groups,
+  favorites,
+  selections,
+  onToggleFavorite,
   onLoad,
   onSelect,
   onSettings,
@@ -62,6 +73,9 @@ export function ModelSelector({
   provider: ProviderId;
   selected?: ModelOption;
   groups: ModelGroup[];
+  favorites: ModelReference[];
+  selections: ModelSelection[];
+  onToggleFavorite: (provider: ProviderId, id: string) => void;
   onLoad: (provider: ProviderId) => Promise<ModelOption[]>;
   onSelect: (provider: ProviderId, option: ModelOption) => void;
   onSettings: (provider?: ProviderId) => void;
@@ -100,8 +114,25 @@ export function ModelSelector({
     "all",
   );
   const [capabilityFilter, setCapabilityFilter] = useState<
-    "all" | "vision" | "reasoning"
+    "all" | "vision" | "reasoning" | "both"
   >("all");
+  const [priceFilter, setPriceFilter] = useState<ModelPriceFilter>("all");
+  const [scope, setScope] = useState<"all" | "favorites" | "frequent">("all");
+  const favoriteKeys = useMemo(
+    () => new Set(favorites.map((row) => modelKey(row.provider, row.id))),
+    [favorites],
+  );
+  const frequent = useMemo(
+    () =>
+      [...selections].sort(
+        (a, b) => b.count - a.count || b.lastSelected - a.lastSelected,
+      ),
+    [selections],
+  );
+  const frequentKeys = useMemo(
+    () => new Set(frequent.map((row) => modelKey(row.provider, row.id))),
+    [frequent],
+  );
   const [now, setNow] = useState(Date.now);
   const [feedback, setFeedback] = useState<
     Partial<
@@ -159,17 +190,39 @@ export function ModelSelector({
           endpoint: group.endpoint,
           options: searchModelIndex(group.index, keyword).filter(
             (option) =>
-              capabilityFilter === "all" || option[capabilityFilter] === true,
+              (capabilityFilter === "all" ||
+                (capabilityFilter === "both"
+                  ? option.vision === true && option.reasoning === true
+                  : option[capabilityFilter] === true)) &&
+              matchesPrice(option, priceFilter) &&
+              (scope === "all" ||
+                (scope === "favorites" ? favoriteKeys : frequentKeys).has(
+                  modelKey(group.provider, option.id),
+                )),
           ),
         })),
-    [indexes, provider, keyword, providerFilter, capabilityFilter],
+    [
+      indexes,
+      provider,
+      keyword,
+      providerFilter,
+      capabilityFilter,
+      priceFilter,
+      scope,
+      favoriteKeys,
+      frequentKeys,
+    ],
   );
   const matchCount = matches.reduce(
     (total, group) => total + group.options.length,
     0,
   );
   const filtering =
-    Boolean(keyword) || providerFilter !== "all" || capabilityFilter !== "all";
+    Boolean(keyword) ||
+    providerFilter !== "all" ||
+    capabilityFilter !== "all" ||
+    priceFilter !== "all" ||
+    scope !== "all";
   const resultAnnouncement = filtering
     ? t(
         matchCount === 1 ? "{count} matching model" : "{count} matching models",
@@ -304,6 +357,8 @@ export function ModelSelector({
           setQuery("");
           setProviderFilter("all");
           setCapabilityFilter("all");
+          setPriceFilter("all");
+          setScope("all");
           setWindows({});
           setAnnouncement("");
           restoreFocus.current = true;
@@ -404,7 +459,7 @@ export function ModelSelector({
                       setWindows({});
                     }}
                   >
-                    <option value="all">{t("All providers")}</option>
+                    <option value="all">{t("All")}</option>
                     {groups.map((group) => (
                       <option key={group.provider} value={group.provider}>
                         {labels[group.provider]}
@@ -419,14 +474,34 @@ export function ModelSelector({
                     value={capabilityFilter}
                     onChange={(event) => {
                       setCapabilityFilter(
-                        event.target.value as "all" | "vision" | "reasoning",
+                        event.target.value as
+                          "all" | "vision" | "reasoning" | "both",
                       );
                       setWindows({});
                     }}
                   >
-                    <option value="all">{t("All capabilities")}</option>
-                    <option value="vision">{t("Image input listed")}</option>
-                    <option value="reasoning">{t("Reasoning listed")}</option>
+                    <option value="all">{t("All")}</option>
+                    <option value="vision">{t("Image input")}</option>
+                    <option value="reasoning">{t("Reasoning")}</option>
+                    <option value="both">{t("Image + reasoning")}</option>
+                  </select>
+                </label>
+                <label>
+                  {t("Text token price")}
+                  <select
+                    aria-label={t("Filter by text token price")}
+                    value={priceFilter}
+                    onChange={(event) => {
+                      setPriceFilter(event.target.value as ModelPriceFilter);
+                      setWindows({});
+                    }}
+                  >
+                    <option value="all">{t("All prices")}</option>
+                    <option value="zero">
+                      {t("Zero input and output rates")}
+                    </option>
+                    <option value="paid">{t("Nonzero text token rate")}</option>
+                    <option value="unknown">{t("Price unknown")}</option>
                   </select>
                 </label>
               </div>
@@ -437,7 +512,7 @@ export function ModelSelector({
                 }
               >
                 {t(
-                  "Press Down Arrow to focus the first model. Use Up and Down to move between models; use Tab for provider actions, Show more, and page controls.",
+                  "Press Down Arrow to focus the first model. Use Up and Down to move between models; use Tab for filters, favorites, provider actions, and page controls.",
                 )}
               </p>
             </div>
@@ -453,6 +528,93 @@ export function ModelSelector({
                   "Search covers configured and loaded models. Load a provider to search its list.",
                 )}
               </p>
+              <div
+                className="model-scopes"
+                role="group"
+                aria-label={t("Model lists")}
+              >
+                {(
+                  [
+                    ["all", "All models"],
+                    ["favorites", "Favorites"],
+                    ["frequent", "Frequently used"],
+                  ] as const
+                ).map(([value, label]) => (
+                  <button
+                    key={value}
+                    type="button"
+                    aria-pressed={scope === value}
+                    onClick={() => {
+                      setScope(value);
+                      setWindows({});
+                    }}
+                  >
+                    {t(label)}
+                  </button>
+                ))}
+              </div>
+              {!filtering && (favorites.length > 0 || frequent.length > 0) && (
+                <div className="model-quick-lists">
+                  {(
+                    [
+                      ["Favorite models", favorites],
+                      ["Frequently used", frequent],
+                    ] as const
+                  ).map(
+                    ([label, entries]) =>
+                      entries.length > 0 && (
+                        <div key={label} className="model-quick-list">
+                          <h3>{t(label)}</h3>
+                          <div className="model-quick-items">
+                            {entries.slice(0, 5).map((entry) => {
+                              const option = groups
+                                .find(
+                                  (group) => group.provider === entry.provider,
+                                )
+                                ?.options.find(
+                                  (row) => row.id === entry.id,
+                                ) ?? { id: entry.id };
+                              const reason = unavailableReason?.(
+                                entry.provider,
+                                option,
+                              );
+                              return (
+                                <button
+                                  key={modelKey(entry.provider, entry.id)}
+                                  type="button"
+                                  aria-disabled={Boolean(reason)}
+                                  title={
+                                    reason
+                                      ? t(reason)
+                                      : `${labels[entry.provider]} · ${entry.id}`
+                                  }
+                                  onClick={() => {
+                                    if (reason) return;
+                                    onSelect(entry.provider, option);
+                                    dialog.current?.close();
+                                  }}
+                                >
+                                  <span>{compactModelName(option)}</span>
+                                  <small>
+                                    {labels[entry.provider]}
+                                    {reason ? ` · ${t(reason)}` : ""}
+                                  </small>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      ),
+                  )}
+                  {frequent.length > 0 && (
+                    <p>
+                      {t(
+                        "Frequently used counts reply attempts started on this device.",
+                      )}
+                    </p>
+                  )}
+                </div>
+              )}
               <details className="model-capability-guide">
                 <summary>{t("About capability labels")}</summary>
                 <p>
@@ -475,7 +637,11 @@ export function ModelSelector({
                 <div className="model-empty-results">
                   <p className="hint">
                     {t(
-                      "No matching models in loaded lists. Change the search or load a provider.",
+                      scope === "favorites"
+                        ? "No favorite models match. Adjust filters or star a model."
+                        : scope === "frequent"
+                          ? "No frequently used models match. Adjust filters or start a reply."
+                          : "No matching models in loaded lists. Change the search or load a provider.",
                     )}
                   </p>
                   <button
@@ -485,6 +651,8 @@ export function ModelSelector({
                       setQuery("");
                       setProviderFilter("all");
                       setCapabilityFilter("all");
+                      setPriceFilter("all");
+                      setScope("all");
                       setWindows({});
                       search.current?.focus();
                     }}
@@ -497,6 +665,13 @@ export function ModelSelector({
                 <p className="hint model-filter-note">
                   {t(
                     "Only models with this capability listed are shown; missing information means unknown.",
+                  )}
+                </p>
+              )}
+              {priceFilter !== "all" && (
+                <p className="hint model-filter-note">
+                  {t(
+                    "Text token prices are provider estimates; other charges may apply. Unknown prices are excluded except in Price unknown.",
                   )}
                 </p>
               )}
@@ -690,96 +865,148 @@ export function ModelSelector({
                         const reasonId = `${id}-${group.provider}-${index}-reason`;
                         const capabilitiesId = `${id}-${group.provider}-${index}-capabilities`;
                         const capabilities = option.vision || option.reasoning;
+                        const favorite = favoriteKeys.has(
+                          modelKey(group.provider, option.id),
+                        );
+                        const formatPrice = (amount: number) =>
+                          new Intl.NumberFormat(
+                            locale === "zh-CN"
+                              ? "zh-CN"
+                              : locale === "ms"
+                                ? "ms-MY"
+                                : "en",
+                            { maximumSignificantDigits: 4 },
+                          ).format(amount * 1_000_000);
                         return (
-                          <button
-                            className="model-option"
-                            type="button"
-                            key={option.id}
-                            aria-current={active ? "true" : undefined}
-                            aria-disabled={Boolean(unavailable)}
-                            aria-label={`${optionName}${optionName === option.id ? "" : ` · ${option.id}`} · ${labels[group.provider]}`}
-                            aria-describedby={
-                              [
-                                unavailable && reasonId,
-                                capabilities && capabilitiesId,
-                              ]
-                                .filter(Boolean)
-                                .join(" ") || undefined
-                            }
-                            title={unavailable ? t(unavailable) : undefined}
-                            onClick={() => {
-                              if (unavailable) return;
-                              onSelect(group.provider, option);
-                              dialog.current?.close();
-                            }}
-                            onKeyDown={(event) => {
-                              if (
-                                (event.key === "ArrowDown" ||
-                                  event.key === "ArrowUp") &&
-                                !event.altKey &&
-                                !event.ctrlKey &&
-                                !event.metaKey &&
-                                !event.shiftKey &&
-                                !event.nativeEvent.isComposing
-                              ) {
-                                event.preventDefault();
-                                moveModelFocus(
-                                  event.key === "ArrowDown" ? 1 : -1,
-                                  event.currentTarget,
-                                );
+                          <div className="model-option-row" key={option.id}>
+                            <button
+                              className="model-option"
+                              type="button"
+                              aria-current={active ? "true" : undefined}
+                              aria-disabled={Boolean(unavailable)}
+                              aria-label={`${optionName}${optionName === option.id ? "" : ` · ${option.id}`} · ${labels[group.provider]}`}
+                              aria-describedby={
+                                [
+                                  unavailable && reasonId,
+                                  capabilities && capabilitiesId,
+                                ]
+                                  .filter(Boolean)
+                                  .join(" ") || undefined
                               }
-                            }}
-                          >
-                            <span
-                              className="model-option-icon"
-                              aria-hidden="true"
+                              title={unavailable ? t(unavailable) : undefined}
+                              onClick={() => {
+                                if (unavailable) return;
+                                onSelect(group.provider, option);
+                                dialog.current?.close();
+                              }}
+                              onKeyDown={(event) => {
+                                if (
+                                  (event.key === "ArrowDown" ||
+                                    event.key === "ArrowUp") &&
+                                  !event.altKey &&
+                                  !event.ctrlKey &&
+                                  !event.metaKey &&
+                                  !event.shiftKey &&
+                                  !event.nativeEvent.isComposing
+                                ) {
+                                  event.preventDefault();
+                                  moveModelFocus(
+                                    event.key === "ArrowDown" ? 1 : -1,
+                                    event.currentTarget,
+                                  );
+                                }
+                              }}
                             >
-                              <Cpu size={16} />
-                            </span>
-                            <span className="model-option-content">
-                              <strong>{optionName}</strong>
-                              {optionName !== option.id && (
-                                <code>{option.id}</code>
-                              )}
-                              {unavailable && (
-                                <small
-                                  id={reasonId}
-                                  className="model-unavailable"
-                                >
-                                  <CircleAlert size={14} aria-hidden="true" />
-                                  {t(unavailable)}
-                                </small>
-                              )}
-                              {(option.vision || option.reasoning) && (
-                                <small
-                                  id={capabilitiesId}
-                                  className="model-capabilities"
-                                >
-                                  {option.vision && (
-                                    <span className="model-capability-chip">
-                                      <Image size={13} aria-hidden="true" />
-                                      {t("Image input")}
-                                    </span>
-                                  )}{" "}
-                                  {option.reasoning && (
-                                    <span className="model-capability-chip">
-                                      <Brain size={13} aria-hidden="true" />
-                                      {t("Reasoning")}
-                                    </span>
-                                  )}
-                                </small>
-                              )}
-                            </span>
-                            {active && (
                               <span
-                                className="model-option-selected"
+                                className="model-option-icon"
                                 aria-hidden="true"
                               >
-                                <Check size={14} />
-                                {t("Selected")}
+                                <Cpu size={16} />
                               </span>
-                            )}
-                          </button>
+                              <span className="model-option-content">
+                                <strong>{optionName}</strong>
+                                {optionName !== option.id && (
+                                  <code>{option.id}</code>
+                                )}
+                                {unavailable && (
+                                  <small
+                                    id={reasonId}
+                                    className="model-unavailable"
+                                  >
+                                    <CircleAlert size={14} aria-hidden="true" />
+                                    {t(unavailable)}
+                                  </small>
+                                )}
+                                {option.pricing && (
+                                  <small className="model-price">
+                                    {t(
+                                      "Text tokens: ${input} input / ${output} output per 1M",
+                                    )
+                                      .replace(
+                                        "{input}",
+                                        formatPrice(option.pricing.input),
+                                      )
+                                      .replace(
+                                        "{output}",
+                                        formatPrice(option.pricing.output),
+                                      )}
+                                  </small>
+                                )}
+                                {(option.vision || option.reasoning) && (
+                                  <small
+                                    id={capabilitiesId}
+                                    className="model-capabilities"
+                                  >
+                                    {option.vision && (
+                                      <span className="model-capability-chip">
+                                        <Image size={13} aria-hidden="true" />
+                                        {t("Image input")}
+                                      </span>
+                                    )}{" "}
+                                    {option.reasoning && (
+                                      <span className="model-capability-chip">
+                                        <Brain size={13} aria-hidden="true" />
+                                        {t("Reasoning")}
+                                      </span>
+                                    )}
+                                  </small>
+                                )}
+                              </span>
+                              {active && (
+                                <span
+                                  className="model-option-selected"
+                                  aria-hidden="true"
+                                >
+                                  <Check size={14} />
+                                  {t("Selected")}
+                                </span>
+                              )}
+                            </button>
+                            <button
+                              className="model-favorite"
+                              type="button"
+                              aria-pressed={favorite}
+                              aria-label={t(
+                                favorite
+                                  ? "Remove {model} from favorites"
+                                  : "Add {model} to favorites",
+                              ).replace(
+                                "{model}",
+                                `${optionName} · ${labels[group.provider]}`,
+                              )}
+                              onClick={() => {
+                                if (favorite && scope === "favorites")
+                                  search.current?.focus();
+                                onToggleFavorite(group.provider, option.id);
+                              }}
+                            >
+                              <Star
+                                size={18}
+                                fill={favorite ? "currentColor" : "none"}
+                                aria-hidden="true"
+                              />
+                            </button>
+                          </div>
                         );
                       })}
                     <div className="model-pagination">

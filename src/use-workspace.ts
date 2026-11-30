@@ -1,3 +1,4 @@
+import { recordModelSelection } from "./model-preferences";
 import {
   useCallback,
   useEffect,
@@ -464,7 +465,7 @@ export function useWorkspace({
       credentialRevision: credentialRevision.current,
     };
   };
-  const runReply = createReplyRunner({ session, setNotice, isCurrentReply, updateChat, providerObservationSequence, setProviderObservation, finishReply });
+  const runReply = createReplyRunner({ session, setNotice, isCurrentReply, updateChat, providerObservationSequence, setProviderObservation, finishReply, onStart: (provider, model) => { void saveSettings((current) => ({ modelSelections: recordModelSelection(current.modelSelections, provider, model) })); } });
   const canStartReply = (source: Conversation | undefined) => {
     const current = session.get();
     return !workspaceSignal.aborted && !current.reply && !current.navigating && !current.processingFiles &&
@@ -622,6 +623,8 @@ export function useWorkspace({
       sidebarWidth: settings.sidebarWidth,
       projects: settings.projects,
       provider: settings.provider,
+      favoriteModels: settings.favoriteModels,
+      modelSelections: settings.modelSelections,
     },
     searchMode,
     setSearchMode,

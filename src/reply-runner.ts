@@ -22,8 +22,9 @@ type ReplyRunnerDependencies = {
   providerObservationSequence: { current: number };
   setProviderObservation: (value: ProviderObservation | undefined) => void;
   finishReply: (controller: AbortController) => void;
+  onStart?: (provider: ProviderConfig["id"], model: string) => void;
 };
-export function createReplyRunner({ session, setNotice, isCurrentReply, updateChat, providerObservationSequence, setProviderObservation, finishReply }: ReplyRunnerDependencies) {
+export function createReplyRunner({ session, setNotice, isCurrentReply, updateChat, providerObservationSequence, setProviderObservation, finishReply, onStart }: ReplyRunnerDependencies) {
   return async (
     chatId: string,
     history: Message[],
@@ -33,6 +34,7 @@ export function createReplyRunner({ session, setNotice, isCurrentReply, updateCh
     const current = session.get().reply;
     if (current?.controller !== abort) return;
     session.update({ reply: { ...current, phase: "streaming", draft: null } });
+    onStart?.(prepared.target.id, prepared.target.model);
     setNotice("");
     const state = createReplyStreamState(prepared.message, prepared.target, prepared.telemetry, prepared.pricing, () => isCurrentReply(abort) && !abort.signal.aborted, () => publisher.checkpoint());
     const publisher = createReplyPublisher({

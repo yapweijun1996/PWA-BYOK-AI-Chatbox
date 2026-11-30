@@ -35,7 +35,7 @@ try {
   const help = await page.evaluate(ids => ids.split(" ").map(id => document.getElementById(id)?.textContent ?? "").join(" "), descriptions);
   assert.match(help, /Search covers configured and loaded models/);
   assert.match(help, /Down Arrow/);
-  const current = region.getByRole("button", { name: /main-model/ });
+  const current = region.locator(".model-option").filter({ hasText: /main-model/ });
   assert.equal(await current.getAttribute("aria-current"), "true");
   await page.keyboard.press("ArrowDown");
   assert.equal(await current.evaluate(el => el === document.activeElement), true, "ArrowDown moves from search to first model");
@@ -67,8 +67,8 @@ try {
   await search.evaluate(el => el.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true, ctrlKey: true })));
   assert.equal(await search.evaluate(el => el === document.activeElement), true, "modified arrow shortcuts remain available");
   await page.keyboard.press("ArrowDown");
-  const first = region.getByRole("button", { name: /Example 60/ });
-  const second = region.getByRole("button", { name: /Example 61/ });
+  const first = region.locator(".model-option").filter({ hasText: /Example 60/ });
+  const second = region.locator(".model-option").filter({ hasText: /Example 61/ });
   assert.equal(await first.evaluate(el => el === document.activeElement), true);
   await page.keyboard.press("ArrowDown");
   assert.equal(await second.evaluate(el => el === document.activeElement), true);

@@ -1,3 +1,4 @@
+import type { ModelReference, ModelSelection } from "./model-preferences";
 export type ProviderId = "gemini" | "openai" | "anthropic" | "openrouter" | "lmstudio";
 import type { Language } from "./i18n";
 import type { RequestOverrides, RequestSnapshot } from "./request-config";
@@ -82,6 +83,8 @@ export type Settings = {
   projects: WorkspaceProject[];
   language: Language;
   localToolsEnabled: boolean;
+  favoriteModels: ModelReference[];
+  modelSelections: ModelSelection[];
   providers: Record<ProviderId, ProviderConfig>;
   vaults: Partial<Record<ProviderId, Cipher>>;
 };
@@ -93,6 +96,8 @@ export const defaultSettings: Settings = {
   projects: [],
   language: "system",
   localToolsEnabled: true,
+  favoriteModels: [],
+  modelSelections: [],
   providers: {
     gemini: {
       id: "gemini",

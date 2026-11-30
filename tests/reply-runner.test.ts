@@ -20,16 +20,19 @@ describe("reply runner", () => {
     const controller = new AbortController();
     session.update({ reply: { phase: "saving", conversationId: chat.id, controller, draft: null, request } });
     const observations: Array<ProviderObservation | undefined> = [];
+    const onStart = vi.fn();
     vi.mocked(streamChat).mockImplementation(async (_config, _secret, _history, _signal, onText) => { onText("Hello"); return undefined; });
     const runner = createReplyRunner({
       session, setNotice: () => {}, isCurrentReply: (current) => session.get().reply?.controller === current,
       updateChat: async (id, update) => { session.update({ threads: session.get().threads.map((item) => item.id === id ? update(item) : item) }); return true; },
       providerObservationSequence: { current: 0 }, setProviderObservation: (value) => observations.push(value),
-      finishReply: () => session.update({ reply: null }),
+      finishReply: () => session.update({ reply: null }), onStart,
     });
     await runner(chat.id, [], { message, request, telemetry: responseIdentity(config.config), target: config.config, secret: "", credentialRevision: 0 }, controller);
     expect(session.get().threads[0].messages[0]).toMatchObject({ content: "Hello", status: "complete" });
     expect(session.get().reply).toBeNull();
+    expect(onStart).toHaveBeenCalledOnce();
+    expect(onStart).toHaveBeenCalledWith(config.config.id, config.config.model);
     expect(observations.map((value) => value?.state)).toEqual(["connecting", "succeeded"]);
   });
   it("saves a stopped reply as interrupted and ignores late provider output", async () => {

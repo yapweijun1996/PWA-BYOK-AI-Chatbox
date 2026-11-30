@@ -40,7 +40,9 @@ export function applySettingsEdit(
       | "sidebarWidth"
       | "provider"
       | "projects"
-      | "localToolsEnabled",
+      | "localToolsEnabled"
+      | "favoriteModels"
+      | "modelSelections",
   >(key: K) {
     if (changed(previous[key], desired[key], current[key]))
       next[key] = desired[key];
@@ -52,6 +54,8 @@ export function applySettingsEdit(
   apply("provider");
   apply("projects");
   apply("localToolsEnabled");
+  apply("favoriteModels");
+  apply("modelSelections");
   for (const id of providerIds) {
     if (
       changed(

@@ -58,7 +58,7 @@ try {
   assert.equal(loads, 0, "search must not load a remote catalog automatically");
   await dialog.getByText("No matching models in loaded lists. Change the search or load a provider.").waitFor();
   await local.getByRole("button", { name: "Load models" }).click();
-  await local.getByRole("button", { name: /Special Choice/ }).waitFor();
+  await local.locator(".model-option").filter({ hasText: /Special Choice/ }).waitFor();
   assert.equal(await dialog.locator(".model-match-count").innerText(), "1 matching model");
   assert.equal(loads, 1);
   assert.equal(await search.inputValue(), "special LM studio");
@@ -69,11 +69,11 @@ try {
   await local.getByRole("button", { name: "Show more models" }).click();
   assert.equal(await local.locator(".model-option").count(), 60);
   await search.fill("MODEL-064 vendor");
-  await local.getByRole("button", { name: /Example 64/ }).waitFor();
+  await local.locator(".model-option").filter({ hasText: /Example 64/ }).waitFor();
   assert.equal(await local.locator(".model-option").count(), 1);
   const metrics = await dialog.evaluate(el => ({ width: el.clientWidth, scroll: el.scrollWidth }));
   assert.ok(metrics.scroll <= metrics.width + 1, "mobile selector should not overflow horizontally");
-  await local.getByRole("button", { name: /Example 64/ }).click();
+  await local.locator(".model-option").filter({ hasText: /Example 64/ }).click();
   assert.match(await page.locator(".composer .model-pill").getAttribute("title"), /model-064/);
   await page.locator(".composer .model-pill").click();
   await search.fill("model-064");
