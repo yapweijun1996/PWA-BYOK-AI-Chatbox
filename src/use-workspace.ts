@@ -1,3 +1,4 @@
+import { sameReplySettings } from "./reply-settings";
 import { recordModelSelection } from "./model-preferences";
 import {
   useCallback,
@@ -470,7 +471,7 @@ export function useWorkspace({
     const current = session.get();
     return !workspaceSignal.aborted && !current.reply && !current.navigating && !current.processingFiles &&
       !(source && (current.replySaves.has(source.id) || current.conflicts.has(source.id))) &&
-      !historyDecision.current && current.settings === settings &&
+      !historyDecision.current && sameReplySettings(current.settings, settings) &&
       selectActiveChat(current) === source;
   };
   const askToShareHistory = async (
