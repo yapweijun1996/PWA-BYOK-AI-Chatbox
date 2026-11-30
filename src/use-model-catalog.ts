@@ -11,7 +11,7 @@ export function useModelCatalog(settings: Settings, config: Readonly<ProviderCon
     const { model, endpoint } = settings.providers[provider];
     const catalog = catalogs[provider];
     const options = catalog?.endpoint === endpoint ? catalog.options : [];
-    return { provider, options: model && !options.some(({ id }) => id === model) ? [{ id: model }, ...options] : options };
+    return { provider, endpoint, options: model && !options.some(({ id }) => id === model) ? [{ id: model }, ...options] : options };
   }), [catalogs, settings.providers]);
   const models = modelGroups.find(({ provider }) => provider === config.id)?.options || [];
   const selectedModel = models.find(({ id }) => id === config.model) ?? (config.model ? { id: config.model } : undefined);

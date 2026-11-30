@@ -716,12 +716,6 @@ select:focus-visible {
   padding: var(--space-base);
   max-height: inherit;
 }
-.model-dialog-content > .model-load-notice {
-  margin: 0;
-}
-.model-dialog-content:has(> .model-load-notice) {
-  grid-template-rows: auto auto auto minmax(0, 1fr) auto;
-}
 .model-dialog-heading,
 .model-group-heading {
   display: flex;
@@ -775,6 +769,17 @@ select:focus-visible {
 @media (max-width: 420px) { .model-count-full { display: none; } .model-count-short { display: inline; } }
 .model-group-heading .model-load { padding: 6px 4px; border-color: transparent; color: var(--color-accent); background: transparent; }
 .model-group-heading .model-load:hover { background: var(--color-soft); }
+.model-group-heading .model-load { display: inline-flex; align-items: center; gap: 5px; }
+.model-group-feedback { display: flex; align-items: flex-start; gap: 6px; margin: 6px 4px; padding: 8px; border: 1px solid var(--color-border); border-radius: var(--radius-small); color: var(--color-muted); font-size: var(--font-caption); line-height: 1.4; overflow-wrap: anywhere; }
+.model-group-feedback svg { flex: none; margin-top: 1px; }
+.model-group-feedback p { margin: 0; }
+.model-group-feedback p + p { margin-top: 4px; }
+.model-group-feedback[data-state="error"] svg { color: var(--color-danger); }
+.model-group-feedback[data-state="success"] svg { color: var(--color-accent); }
+.model-load-spinner { animation: model-load-spin 1s linear infinite; }
+@keyframes model-load-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .model-load-spinner { animation: none; } }
+
 .model-pagination { display: flex; flex-wrap: wrap; gap: 6px; margin-top: var(--space-small); }
 .model-pagination:empty { display: none; }
 .model-pagination button { flex: 1 1 auto; min-height: 44px; }

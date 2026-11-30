@@ -1,6 +1,15 @@
 import { msExtra } from "./i18n-ms-extra";
 // Browser-local Malay translations. Unknown entries fall back to the English source.
 export const ms: Record<string, string> = {
+  "Retry loading": "Cuba muat semula",
+  "Loading models. Existing models remain available.": "Memuatkan model. Model sedia ada masih tersedia.",
+  "Received one model. Listing does not confirm model access.": "Menerima satu model. Senarai tidak mengesahkan akses model.",
+  "Received {count} models. Listing does not confirm model access.": "Menerima {count} model. Senarai tidak mengesahkan akses model.",
+  "The existing list was not changed. Retry or check provider settings.": "Senarai sedia ada tidak berubah. Cuba lagi atau semak tetapan penyedia.",
+  "Authentication failed. Check this provider’s API key.": "Pengesahan gagal. Semak kunci API penyedia ini.",
+  "Access denied. Check this provider’s account permissions.": "Akses ditolak. Semak kebenaran akaun penyedia ini.",
+  "Rate limit or quota exceeded. Wait or check this provider’s account.": "Had kadar atau kuota terlampaui. Tunggu atau semak akaun penyedia ini.",
+  "Could not load models. Check the connection and provider settings.": "Tidak dapat memuatkan model. Semak sambungan dan tetapan penyedia.",
   "Full conversation is shown while selecting text.": "Perbualan penuh dipaparkan semasa memilih teks.",
   "Full conversation is shown during editing or for short chats.": "Perbualan penuh dipaparkan semasa penyuntingan atau untuk sembang pendek.",
   "Resume virtual mode": "Sambung mod maya",

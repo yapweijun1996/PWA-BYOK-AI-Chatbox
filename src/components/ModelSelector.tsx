@@ -1,4 +1,11 @@
-import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import type { RefObject } from "react";
 import {
   Brain,
@@ -8,10 +15,11 @@ import {
   Cpu,
   Image,
   Layers2,
+  LoaderCircle,
   Sparkles,
   X,
 } from "lucide-react";
-import { translate, translateNotice } from "../i18n";
+import { translate } from "../i18n";
 import type { Locale } from "../i18n";
 import { compactModelName } from "../model-options";
 import { indexModels, searchModelIndex } from "../model-search";
@@ -19,7 +27,11 @@ import type { ModelOption } from "../model-options";
 import { labels } from "../types";
 import type { ProviderId } from "../types";
 
-export type ModelGroup = { provider: ProviderId; options: ModelOption[] };
+export type ModelGroup = {
+  provider: ProviderId;
+  endpoint?: string;
+  options: ModelOption[];
+};
 type ModelWindow = {
   start: number;
   end: number;
@@ -67,7 +79,13 @@ export function ModelSelector({
   const heading = useRef<HTMLHeadingElement>(null);
   const restoreFocus = useRef(true);
   const loadingRef = useRef(false);
-  const generation = useRef(0);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   const pendingMore = useRef<
     { provider: ProviderId; offset: number } | undefined
   >(undefined);
@@ -76,7 +94,19 @@ export function ModelSelector({
   const searchHelpId = useId();
   const keyboardHelpId = useId();
   const [query, setQuery] = useState("");
-  const [notice, setNotice] = useState("");
+  const [feedback, setFeedback] = useState<
+    Partial<
+      Record<
+        ProviderId,
+        {
+          status: "loading" | "success" | "empty" | "error";
+          count?: number;
+          message?: string;
+          endpoint?: string;
+        }
+      >
+    >
+  >({});
   const [loading, setLoading] = useState<ProviderId>();
   const [open, setOpen] = useState(false);
   const [windows, setWindows] = useState<
@@ -152,23 +182,33 @@ export function ModelSelector({
   const load = async (id: ProviderId) => {
     if (loadingRef.current) return;
     loadingRef.current = true;
-    const requestGeneration = generation.current;
+    const endpoint = groups.find((group) => group.provider === id)?.endpoint;
     setLoading(id);
-    setNotice("");
+    setFeedback((current) => ({
+      ...current,
+      [id]: { status: "loading", endpoint },
+    }));
     setAnnouncement(
       t("Loading models for {provider}.").replace("{provider}", labels[id]),
     );
     try {
       const options = await onLoad(id);
-      if (requestGeneration !== generation.current) return;
+      if (!mounted.current) return;
       setWindows((current) => {
         if (!current[id]) return current;
         const next = { ...current };
         delete next[id];
         return next;
       });
+      setFeedback((current) => ({
+        ...current,
+        [id]: {
+          status: options.length ? "success" : "empty",
+          count: options.length,
+          endpoint,
+        },
+      }));
       if (!options.length) {
-        setNotice("No models were listed. Enter the model ID in Providers.");
         setAnnouncement(
           t("No models were listed. Enter the model ID in Providers."),
         );
@@ -184,14 +224,23 @@ export function ModelSelector({
         );
       }
     } catch (error) {
-      if (requestGeneration !== generation.current) return;
-      const message =
-        error instanceof Error ? error.message : "Something went wrong.";
-      setNotice(message);
-      setAnnouncement(translateNotice(locale, message));
+      if (!mounted.current) return;
+      const raw = error instanceof Error ? error.message : "";
+      const message = raw.startsWith("Authentication failed (HTTP 401).")
+        ? "Authentication failed. Check this provider’s API key."
+        : raw.startsWith("Access denied (HTTP 403).")
+          ? "Access denied. Check this provider’s account permissions."
+          : raw.startsWith("Rate limit or quota exceeded (HTTP 429).")
+            ? "Rate limit or quota exceeded. Wait or check this provider’s account."
+            : "Could not load models. Check the connection and provider settings.";
+      setFeedback((current) => ({
+        ...current,
+        [id]: { status: "error", message, endpoint },
+      }));
+      setAnnouncement(`${labels[id]}: ${t(message)}`);
     } finally {
       loadingRef.current = false;
-      setLoading(undefined);
+      if (mounted.current) setLoading(undefined);
     }
   };
 
@@ -225,10 +274,8 @@ export function ModelSelector({
         aria-controls={id}
         onClick={() => {
           setQuery("");
-          setNotice("");
           setWindows({});
           setAnnouncement("");
-          generation.current++;
           restoreFocus.current = true;
           setOpen(true);
         }}
@@ -252,7 +299,6 @@ export function ModelSelector({
         onCancel={(event) => event.stopPropagation()}
         onClose={() => {
           if (dialog.current?.open) return;
-          generation.current++;
           setOpen(false);
           if (restoreFocus.current && trigger.current?.isConnected)
             trigger.current.focus();
@@ -332,11 +378,6 @@ export function ModelSelector({
             <p className="visually-hidden" role="status" aria-atomic="true">
               {announcement}
             </p>
-            {notice && (
-              <p className="hint model-load-notice">
-                {translateNotice(locale, notice)}
-              </p>
-            )}
             <div className="model-results">
               <p id={searchHelpId} className="hint model-search-hint">
                 {t(
@@ -369,6 +410,14 @@ export function ModelSelector({
                 </p>
               )}
               {matches.map((group) => {
+                const candidate = feedback[group.provider];
+                const groupFeedback =
+                  candidate?.endpoint ===
+                  groups.find((item) => item.provider === group.provider)
+                    ?.endpoint
+                    ? candidate
+                    : undefined;
+                const feedbackId = `${id}-${group.provider}-load-feedback`;
                 const modelCountLabel = t(
                   group.options.length === 1
                     ? "{count} model"
@@ -423,14 +472,74 @@ export function ModelSelector({
                         className="secondary model-load"
                         type="button"
                         aria-disabled={Boolean(loading)}
-                        aria-label={`${t(loading === group.provider ? "Loading models…" : "Load models")} · ${labels[group.provider]}`}
+                        aria-describedby={
+                          groupFeedback ? feedbackId : undefined
+                        }
+                        aria-label={`${t(loading === group.provider ? "Loading models…" : groupFeedback?.status === "error" ? "Retry loading" : "Load models")} · ${labels[group.provider]}`}
                         onClick={() => void load(group.provider)}
                       >
+                        {loading === group.provider && (
+                          <LoaderCircle
+                            className="model-load-spinner"
+                            size={15}
+                            aria-hidden="true"
+                          />
+                        )}
                         {loading === group.provider
                           ? t("Loading models…")
-                          : t("Load models")}
+                          : t(
+                              groupFeedback?.status === "error"
+                                ? "Retry loading"
+                                : "Load models",
+                            )}
                       </button>
                     </div>
+                    {groupFeedback && (
+                      <div
+                        id={feedbackId}
+                        className="model-group-feedback"
+                        data-state={groupFeedback.status}
+                      >
+                        {groupFeedback.status === "error" && (
+                          <CircleAlert size={16} aria-hidden="true" />
+                        )}
+                        {groupFeedback.status === "success" && (
+                          <Check size={16} aria-hidden="true" />
+                        )}
+                        <div>
+                          <p>
+                            {groupFeedback.status === "loading"
+                              ? t(
+                                  "Loading models. Existing models remain available.",
+                                )
+                              : groupFeedback.status === "empty"
+                                ? t(
+                                    "No models were listed. Enter the model ID in Providers.",
+                                  )
+                                : groupFeedback.status === "error"
+                                  ? t(
+                                      groupFeedback.message ??
+                                        "Something went wrong.",
+                                    )
+                                  : t(
+                                      groupFeedback.count === 1
+                                        ? "Received one model. Listing does not confirm model access."
+                                        : "Received {count} models. Listing does not confirm model access.",
+                                    ).replace(
+                                      "{count}",
+                                      String(groupFeedback.count),
+                                    )}
+                          </p>
+                          {groupFeedback.status === "error" && (
+                            <p>
+                              {t(
+                                "The existing list was not changed. Retry or check provider settings.",
+                              )}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    )}
                     {modelWindow.start > 0 && (
                       <p className="model-page-range">
                         {t("Showing models {start}–{end} of {total}.")

@@ -12,6 +12,15 @@ export function resolveLanguage(
     : preference;
 }
 export const zh: Record<string, string> = {
+  "Retry loading": "重试加载",
+  "Loading models. Existing models remain available.": "正在加载模型，已有模型仍可使用。",
+  "Received one model. Listing does not confirm model access.": "已收到 1 个模型。模型列表不代表账户一定有权使用。",
+  "Received {count} models. Listing does not confirm model access.": "已收到 {count} 个模型。模型列表不代表账户一定有权使用。",
+  "The existing list was not changed. Retry or check provider settings.": "现有列表未更改。请重试或检查服务商设置。",
+  "Authentication failed. Check this provider’s API key.": "身份验证失败，请检查此服务商的 API 密钥。",
+  "Access denied. Check this provider’s account permissions.": "访问被拒绝，请检查此服务商的账户权限。",
+  "Rate limit or quota exceeded. Wait or check this provider’s account.": "已达到请求速率或配额限制，请稍后重试或检查服务商账户。",
+  "Could not load models. Check the connection and provider settings.": "无法加载模型，请检查连接和服务商设置。",
   "Full conversation is shown while selecting text.": "选择文本时显示完整会话。",
   "Full conversation is shown during editing or for short chats.": "编辑或短会话期间显示完整会话。",
   "Resume virtual mode": "恢复虚拟模式",

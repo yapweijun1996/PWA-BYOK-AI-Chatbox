@@ -72,6 +72,7 @@ try {
     "tests/model-search-smoke.mjs",
     "tests/model-accessibility-smoke.mjs",
     "tests/model-large-catalog-smoke.mjs",
+    "tests/model-catalog-feedback-smoke.mjs",
     "tests/branching-smoke.mjs",
     "tests/branch-isolation-smoke.mjs",
     "tests/search-branches-smoke.mjs",
