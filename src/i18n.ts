@@ -12,6 +12,10 @@ export function resolveLanguage(
     : preference;
 }
 export const zh: Record<string, string> = {
+  "Toggle full model ID for {model}": "展开或收起 {model} 的完整模型 ID",
+  "Show full ID": "显示完整 ID",
+  "Hide full ID": "收起完整 ID",
+  "Close management to return to models.": "关闭管理面板后返回模型列表。",
   "Needs correction": "需要修正",
   "Displayed rates may be rounded; filtering uses provider rates.": "显示的费率可能经过四舍五入；筛选使用服务商提供的费率。",
   "{count} attempt": "{count} 次请求",

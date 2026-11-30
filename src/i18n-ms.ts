@@ -1,6 +1,10 @@
 import { msExtra } from "./i18n-ms-extra";
 // Browser-local Malay translations. Unknown entries fall back to the English source.
 export const ms: Record<string, string> = {
+  "Toggle full model ID for {model}": "Togol ID model penuh untuk {model}",
+  "Show full ID": "Tunjukkan ID penuh",
+  "Hide full ID": "Sembunyikan ID penuh",
+  "Close management to return to models.": "Tutup pengurusan untuk kembali ke senarai model.",
   "Needs correction": "Perlu dibetulkan",
   "Displayed rates may be rounded; filtering uses provider rates.": "Kadar yang dipaparkan mungkin dibundarkan; penapisan menggunakan kadar penyedia.",
   "{count} attempt": "{count} percubaan",

@@ -172,6 +172,7 @@ try {
     await usage.locator(".model-manage-row").first().innerText(),
     /vendor\/paid/,
   );
+  await dialog.locator(".model-manage > summary").click();
   await dialog.getByRole("button", { name: "Favorites", exact: true }).click();
   assert.deepEqual(
     await router.locator(".model-option strong").allTextContents(),
