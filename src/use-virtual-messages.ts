@@ -19,6 +19,8 @@ export function useVirtualMessages({
   content,
   follow,
   searchTarget,
+  releaseVersion,
+  prepareRelease,
 }: {
   enabled: boolean;
   chatId: string;
@@ -27,6 +29,8 @@ export function useVirtualMessages({
   content: RefObject<HTMLDivElement | null>;
   follow: RefObject<boolean>;
   searchTarget?: { messageId: string; sequence: number };
+  releaseVersion: number;
+  prepareRelease: RefObject<() => void>;
 }) {
   const [state, setState] = useState<WindowState | null>(() => {
     if (!enabled) return null;
@@ -190,7 +194,15 @@ export function useVirtualMessages({
     if (anchor.current) restoreAnchor();
     else captureAnchor();
     if (messagesChanged) updateRange();
-  }, [enabled, active, chatId, state, messages, pane, content, follow]);
+  }, [enabled, active, chatId, state, messages, pane, content, follow, releaseVersion]);
+
+  useLayoutEffect(() => {
+    prepareRelease.current = () => {
+      captureAnchor();
+      if (measure()) updateRange();
+    };
+    return () => { prepareRelease.current = () => {}; };
+  });
 
   useLayoutEffect(() => {
     const el = pane.current, list = content.current;

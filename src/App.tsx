@@ -18,6 +18,7 @@ import { requiresLunaToolCompatibility } from "./provider-request";
 import { Topbar } from "./components/Topbar";
 import { MessageList, type MessageAction } from "./components/MessageList";
 import { useConversationAlignment } from "./use-conversation-alignment";
+import { useRetainedMessages } from "./use-retained-messages";
 import { virtualMessageThreshold } from "./virtual-message-layout";
 import { sidebarPreferencesCleared } from "./sidebar-preferences";
 import { branchDescendants, versionGroups } from "./branches";
@@ -67,6 +68,7 @@ function App({
     searchMode,
     setSearchMode,
     conversation,
+    messagesContent,
     closeDrawer,
     create,
     choose,
@@ -130,12 +132,6 @@ function App({
   } = workspace;
   const messageVersions = useMemo<Map<string, Message[]>>(() => chat ? versionGroups(chat) : new Map(), [chat?.id, chat?.messages, chat?.branchVersion]);
   const [interactionChat, setInteractionChat] = useState<string | null>(null);
-  const [retained, setRetained] = useState<{ chatId: string; ids: Set<string> }>({ chatId: "", ids: new Set() });
-  const retainedIds = retained.chatId === active ? retained.ids : new Set<string>();
-  const retainMessage = (id: string) => setRetained((previous) => {
-    if (previous.chatId === active && previous.ids.has(id)) return previous;
-    return { chatId: active, ids: new Set([...(previous.chatId === active ? previous.ids : []), id]) };
-  });
   const interactionHold = interactionChat === active;
   const copyConversation = async () => {
     try {
@@ -144,6 +140,7 @@ function App({
     } catch { setNotice("Copy unavailable."); }
   };
   const virtualEnabled = virtualExperiment && visibleMessages.length >= virtualMessageThreshold && typeof ResizeObserver !== "undefined" && !activeReply && !chat?.editState && !interactionHold;
+  const { retainedIds, retainMessage, prepareRelease, releaseVersion, releaseInactive, releaseAll } = useRetainedMessages({ chatId: active, enabled: virtualEnabled && view === "chat", messages: visibleMessages, pane: conversation, list: messagesContent, protectedMessageId: messageAction?.chatId === active ? messageAction.message.id : undefined, notify: setNotice, t });
   useEffect(() => { if (activeReply && virtualExperiment) setVirtualExperiment(false); }, [activeReply, virtualExperiment, setVirtualExperiment]);
   useEffect(() => {
     if (!virtualExperiment) return;
@@ -281,7 +278,7 @@ function App({
         )}
         {view === "chat" && (
           <>
-            {virtualExperiment && <div className="virtual-notice"><span role="status">{t(virtualEnabled ? "Experimental long conversation mode is active. Use full mode for screen readers or browser Find." : interactionHold ? "Full conversation is shown while selecting text." : "Full conversation is shown during editing or for short chats.")}</span>{interactionHold && <button type="button" onClick={() => setInteractionChat(null)}>{t("Resume virtual mode")}</button>}<button type="button" disabled={retainedIds.size === 0} onClick={() => setRetained({ chatId: active, ids: new Set() })}>{t("Release retained messages (may close previews)")}</button><button type="button" onClick={() => void copyConversation()}>{t("Copy conversation")}</button><button type="button" onClick={() => { setInteractionChat(null); setVirtualExperiment(false); }}>{t("Show full conversation")}</button></div>}
+            {virtualExperiment && <div className="virtual-notice"><span role="status">{t(virtualEnabled ? "Experimental long conversation mode is active. Use full mode for screen readers or browser Find." : interactionHold ? "Full conversation is shown while selecting text." : "Full conversation is shown during editing or for short chats.")}</span>{interactionHold && <button type="button" onClick={() => setInteractionChat(null)}>{t("Resume virtual mode")}</button>}<button type="button" data-retention-action disabled={retainedIds.size === 0} title={t("Only temporary views are released; messages remain saved.")} onClick={releaseInactive}>{t("Release inactive views")}</button><button type="button" data-retention-action disabled={retainedIds.size === 0} title={t("Only temporary views are released; messages remain saved.")} onClick={releaseAll}>{t("Release all retained views")}</button><button type="button" onClick={() => void copyConversation()}>{t("Copy conversation")}</button><button type="button" onClick={() => { setInteractionChat(null); setVirtualExperiment(false); }}>{t("Show full conversation")}</button></div>}
             <section
               className={`conversation${!visibleMessages.length ? " conversation-empty" : ""}`}
               data-conversation-id={active}
@@ -316,7 +313,7 @@ function App({
                   )}
                 </div>
               ) : (
-                <MessageList workspace={workspace} chat={chat} versions={messageVersions} onAction={setMessageAction} onSwitchVersion={switchMessageVersion} virtualEnabled={virtualEnabled} virtualRequested={virtualExperiment} retainedIds={retainedIds} onRetain={retainMessage} />
+                <MessageList workspace={workspace} chat={chat} versions={messageVersions} onAction={setMessageAction} onSwitchVersion={switchMessageVersion} virtualEnabled={virtualEnabled} virtualRequested={virtualExperiment} retainedIds={retainedIds} onRetain={retainMessage} prepareRelease={prepareRelease} releaseVersion={releaseVersion} />
               )}
               {showJumpToLatest && visibleMessages.length > 0 && <div className="conversation-jump"><button type="button" onClick={jumpToLatest}><ArrowDown size={16} aria-hidden="true" />{t("Jump to latest")}</button></div>}
             </section>

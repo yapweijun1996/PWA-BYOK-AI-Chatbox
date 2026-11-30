@@ -54,6 +54,8 @@ try {
               content:
                 i === 397
                   ? "```html\n<h1>Interactive</h1>\n```"
+                  : i === 398
+                  ? `${message.content}\n\n\`\`\`javascript\nconst retained = true;\n\`\`\``
                   : message.content,
               attachments: i === 398 ? [{ id: "file", name: "notes.txt", mime: "text/plain", size: 4, data: "test" }] : undefined,
               toolExecutions: i === 399 ? [{ id: "tool", name: "text_tool", code: "input", startedAt: 1700000000000, result: { status: "success", durationMs: 1, console: [], value: { text: "done" } } }] : undefined,
@@ -362,14 +364,22 @@ try {
   );
   assert.ok((await rows.count()) < 100, "rich content should remain virtualized");
   await page.getByText("notes.txt", { exact: false }).waitFor();
+  await list.locator('[data-message-id="rich-396"]').getByRole("button", { name: "Copy", exact: true }).focus();
+  await pane.evaluate((el) => { el.dispatchEvent(new WheelEvent("wheel", { deltaY: -1, bubbles: true })); el.scrollTop = 0; });
+  await page.getByText("Virtual message 0.", { exact: false }).waitFor();
+  await page.waitForTimeout(2000);
+  assert.equal(await page.evaluate(() => document.activeElement?.closest("[data-message-id]")?.dataset.messageId), "rich-396", "focused messages must not be automatically released");
+  assert.equal(await list.locator('[data-message-id="rich-396"]').count(), 1);
+  await page.getByRole("button", { name: "Jump to latest" }).click();
+  await list.locator('[data-message-id="rich-398"]').getByRole("button", { name: "Wrap", exact: true }).click();
   const previewButton = list.locator('[data-message-id="rich-397"]').getByRole("button", { name: "Preview", exact: true });
   await previewButton.scrollIntoViewIfNeeded();
   await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   const beforePress = await previewButton.boundingBox();
   await page.mouse.move(beforePress.x + beforePress.width / 2, beforePress.y + beforePress.height / 2);
   await page.mouse.down();
-  await page.getByRole("button", { name: "Release retained messages (may close previews)" }).waitFor({ state: "visible" });
-  await page.waitForFunction(() => ![...document.querySelectorAll(".virtual-notice button")].find((button) => button.textContent.includes("Release retained messages"))?.disabled);
+  await page.getByRole("button", { name: "Release all retained views" }).waitFor({ state: "visible" });
+  await page.waitForFunction(() => ![...document.querySelectorAll(".virtual-notice button")].find((button) => button.textContent.includes("Release all retained views"))?.disabled);
   const afterPress = await previewButton.boundingBox();
   assert.ok(Math.abs(beforePress.x - afterPress.x) < 2 && Math.abs(beforePress.y - afterPress.y) < 2, "retaining a message must not move the pressed control");
   await page.mouse.up();
@@ -389,8 +399,41 @@ try {
   assert.equal(await list.locator(".tool-execution").getAttribute("open"), "", "expanded tool remains mounted");
   assert.equal(await list.getAttribute("data-virtualized"), "true");
   assert.ok((await rows.count()) < 100);
-  await page.getByRole("button", { name: "Release retained messages (may close previews)" }).click();
+  await list.locator('[data-message-id="rich-396"]').waitFor({ state: "detached", timeout: 10000 });
+  assert.equal(await list.locator('[data-message-id="rich-398"] pre').getAttribute("data-wrap"), "true", "automatic cleanup must preserve code wrap state");
+  assert.equal(await page.evaluate(() => document.querySelector('[data-message-id="rich-397"] iframe') === window.testPreviewFrame), true, "automatic cleanup must keep the same open preview");
+  const anchorBeforeRelease = await pane.evaluate((el) => {
+    const top = el.getBoundingClientRect().top;
+    const row = [...el.querySelectorAll(".messages > [data-message-id]")].find((item) => item.getBoundingClientRect().bottom > top);
+    return { id: row.dataset.messageId, offset: row.getBoundingClientRect().top - top };
+  });
+  await page.getByRole("button", { name: "Release inactive views" }).click();
+  await page.getByText(/Released \d+ inactive views; \d+ remain protected\./).first().waitFor();
+  assert.equal(await page.evaluate(() => document.querySelector('[data-message-id="rich-397"] iframe') === window.testPreviewFrame), true);
+  assert.equal(await list.locator(".tool-execution").getAttribute("open"), "");
+  page.once("dialog", async (dialog) => { assert.match(dialog.message(), /open previews/i); await dialog.dismiss(); });
+  await page.getByRole("button", { name: "Release all retained views" }).click();
+  assert.equal(await list.locator('[data-message-id="rich-397"] iframe').count(), 1, "cancelling release preserves the preview");
+  page.once("dialog", async (dialog) => { assert.match(dialog.message(), /Running preview code may stop/); await dialog.accept(); });
+  await page.getByRole("button", { name: "Release all retained views" }).click();
   await page.waitForFunction(() => !document.querySelector('[data-message-id="rich-397"]'));
+  const anchorAfterRelease = await pane.evaluate((el, id) => {
+    const row = [...el.querySelectorAll(".messages > [data-message-id]")].find((item) => item.dataset.messageId === id);
+    return row && row.getBoundingClientRect().top - el.getBoundingClientRect().top;
+  }, anchorBeforeRelease.id);
+  assert.ok(anchorAfterRelease !== null && Math.abs(anchorAfterRelease - anchorBeforeRelease.offset) < 4, "releasing retained messages must preserve the reading anchor");
+  const storedRich = await page.evaluate(() => new Promise((resolve, reject) => {
+    const request = indexedDB.open("luma-chat");
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      const db = request.result;
+      const get = db.transaction("conversations").objectStore("conversations").get("rich-chat");
+      get.onsuccess = () => { db.close(); resolve(get.result); };
+      get.onerror = () => { db.close(); reject(get.error); };
+    };
+  }));
+  assert.equal(storedRich.messages.length, 400, "releasing views must not delete saved messages");
+  assert.ok(storedRich.messages.some((message) => message.id === "rich-397" && message.content.includes("Interactive")));
   await page.getByRole("button", { name: "Virtual test", exact: true }).click();
   await page.waitForFunction(
     () => document.querySelector(".messages")?.dataset.virtualized === "true" && document.querySelector('[data-message-id="virtual-399"]'),

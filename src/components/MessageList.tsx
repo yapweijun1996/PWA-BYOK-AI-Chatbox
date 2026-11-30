@@ -1,4 +1,5 @@
 import { memo, useLayoutEffect, useMemo, useRef } from "react";
+import type { RefObject } from "react";
 import {
   Paperclip,
   Sparkles,
@@ -335,6 +336,8 @@ export function MessageList({
   virtualRequested,
   retainedIds,
   onRetain,
+  prepareRelease,
+  releaseVersion,
 }: {
   workspace: MessageWorkspace;
   chat: Conversation;
@@ -345,6 +348,8 @@ export function MessageList({
   virtualRequested: boolean;
   retainedIds: ReadonlySet<string>;
   onRetain: (id: string) => void;
+  prepareRelease: RefObject<() => void>;
+  releaseVersion: number;
 }) {
   const {
     locale,
@@ -401,7 +406,7 @@ export function MessageList({
   );
   const conflict = conflicts.has(chat.id);
   const searchTarget = !searchMode && searchMatch?.chatId === chat.id ? searchMatch : undefined;
-  const windowed = useVirtualMessages({ enabled: virtualEnabled, chatId: chat.id, messages: visibleMessages, pane: conversation, content: messagesContent, follow: followReply, searchTarget });
+  const windowed = useVirtualMessages({ enabled: virtualEnabled, chatId: chat.id, messages: visibleMessages, pane: conversation, content: messagesContent, follow: followReply, searchTarget, releaseVersion, prepareRelease });
   const focusedSearch = useRef(0);
   useLayoutEffect(() => {
     if (!searchTarget || focusedSearch.current === searchTarget.sequence) return;
