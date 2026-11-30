@@ -69,6 +69,22 @@ The clearest next targets are reducing the cost of many protected rows and profi
 
 Reproduce with `npm run build`, then `npm run preview -- --port 55167 --strictPort` in another terminal, followed by `node scripts/benchmark-retained-views.mjs`. Use `TEST_BASE_URL`, `MESSAGE_COUNT` (at least 400), `REPETITIONS`, or `SCENARIOS=inactive,tool,preview` to adjust the run. Add `SCENARIOS=preview PREVIEW_RELEASE_DELAY_MS=10000` for the zero-frame follow-up. Linux `/proc` permissions are required for process PSS; an unavailable sample is reported as `null`. The raw synthetic measurements are available in [main run](benchmarks/retained-views-2026-11-30.ndjson) and [zero-frame follow-up](benchmarks/retained-preview-release-2026-11-30.ndjson). The added delay option and its metadata were added after the main run; its default zero-delay behavior matches that run.
 
+## Deferred details comparison (2026-11-30)
+
+In virtual mode, a message now defers the bodies of collapsed reasoning, tool cards and response inspectors until each is first opened. Once opened, the body remains mounted when the details are collapsed, so its state, scroll position and any active preview survive. Retained rows still follow the existing safe-release rules. Full-conversation mode continues to mount collapsed bodies, preserving its existing browser Find and accessibility behavior; consequently this optimization primarily benefits untouched details in the experimental virtual mode.
+
+The same `benchmark-retained-views.mjs` fixture and method described above was run immediately before (v0.2.52) and after (v0.2.53), on the same local Chromium 156 / Node 24 environment and 1,000-message fixture. Each cell is the median of three independent fresh-browser runs per build. The data below are synthetic; the input proxy includes Playwright and two animation frames, and browser PSS is not peak or total device memory.
+
+| Checkpoint | Before: message DOM descendants | After: message DOM descendants | Before / after main JS heap MiB | Before / after browser PSS MiB | Before / after input p50 ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 300 expanded tool cards (303 messages mounted) | 55,149 | 36,300 | 25.1 / 22.9 | 438.4 / 433.4 | 100.1 / 68.5 |
+| 300 inactive retained views under held-pointer stress | 55,149 | 30,000 | 25.0 / 19.6 | 415.5 / 402.4 | 100.2 / 66.7 |
+| 50 open static previews | 11,067 | 6,751 | 12.5 / 11.6 | 421.0 / 420.5 | 50.0 / 33.4 |
+
+The 300-card DOM reduction is approximately **34%**; the inactive-view and preview checkpoints fell approximately **46%** and **39%**, respectively. Open tool bodies and preview frames were still present and were verified through idle and release; the savings come from other bodies that were never opened. The median confirmed release proxy for 300 cards changed from 1,731 ms to 1,245 ms, including the confirmation, Playwright and frame waits. These small samples are not proof of equivalent improvement on every machine, and PSS barely changed for the preview scenario because browser and iframe costs remain. No claim about peak memory, real keystroke latency, mobile devices or long-term leaks follows from this measurement.
+
+Raw samples: [before](benchmarks/retained-dom-before-2026-11-30.ndjson) and [after](benchmarks/retained-dom-after-2026-11-30.ndjson). Reproduce using the benchmark command and limitations in the preceding section; retain the same scenario, browser, viewport, fixture and machine when comparing builds.
+
 ## Later virtualization work (design only)
 
 **Goal:** bound mounted message DOM for large active branches while retaining branch isolation, reliable scroll anchoring and explicit access to every message. Do not change the persisted conversation schema or provider request history.

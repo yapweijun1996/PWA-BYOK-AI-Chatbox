@@ -159,6 +159,7 @@ try {
   assert.equal(await tool.getAttribute("data-status"), "success");
   assert.equal(await tool.locator(".tool-status").innerText(), "Completed");
   assert.equal(await tool.locator('.tool-status svg[aria-hidden="true"]').count(), 1);
+  assert.equal(await tool.locator(".tool-execution-body").count(), 1, "full mode keeps collapsed tool details available");
   const viewport = page.viewportSize();
   await page.setViewportSize({ width: 320, height: 700 });
   assert.equal(await tool.evaluate((element) => element.scrollWidth <= element.clientWidth), true);
@@ -170,6 +171,13 @@ try {
   await tool.getByText(/Startup:.*Execution:.*Total:/).waitFor();
   await tool.getByRole("button", { name: "Copy code" }).waitFor();
   await tool.getByRole("button", { name: "Copy result" }).waitFor();
+  await tool.locator(".tool-execution-body").evaluate((element) => { element.dataset.testPreserved = "yes"; });
+  await tool.locator("summary").press("Enter");
+  await page.waitForFunction(() => !document.querySelector(".tool-execution").open);
+  assert.equal(await tool.locator(".tool-execution-body").getAttribute("data-test-preserved"), "yes");
+  await tool.locator("summary").press("Enter");
+  await tool.getByLabel("Execution result").waitFor();
+  assert.equal(await tool.locator(".tool-execution-body").getAttribute("data-test-preserved"), "yes");
   assert.match(
     await tool.getByLabel("Execution result").innerText(),
     /"answer":42/,

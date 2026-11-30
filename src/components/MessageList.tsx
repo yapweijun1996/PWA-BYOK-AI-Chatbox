@@ -63,6 +63,7 @@ type RowProps = {
   chatId: string;
   locale: Locale;
   searchMatch: boolean;
+  lazyDetails: boolean;
   inProgress: boolean;
   conflict: boolean;
   working: boolean;
@@ -84,6 +85,7 @@ const MessageRow = memo(function MessageRow({
   chatId,
   locale,
   searchMatch,
+  lazyDetails,
   inProgress,
   conflict,
   working,
@@ -148,6 +150,7 @@ const MessageRow = memo(function MessageRow({
             streaming={m.status === "streaming"}
             inProgress={inProgress}
             onNotice={onNotice}
+            lazy={lazyDetails}
           />
         )}
         {m.toolExecutions?.map((execution) => (
@@ -155,6 +158,7 @@ const MessageRow = memo(function MessageRow({
             key={execution.id}
             execution={execution}
             locale={locale}
+            lazy={lazyDetails}
           />
         ))}
         {m.content ? (
@@ -319,7 +323,7 @@ const MessageRow = memo(function MessageRow({
           </button>
         </div>
         {m.role === "assistant" && (
-          <ResponseInspector message={m} locale={locale} />
+          <ResponseInspector message={m} locale={locale} lazy={lazyDetails} />
         )}
       </div>
     </article>
@@ -444,6 +448,7 @@ export function MessageList({
             message={message}
             chatId={chat.id}
             locale={locale}
+            lazyDetails={virtualEnabled}
             searchMatch={
               searchMatch?.chatId === chat.id &&
               searchMatch.messageId === message.id

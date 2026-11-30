@@ -103,6 +103,7 @@ try {
   const reasoning = page.locator("details.reasoning").first();
   const preview = reasoning.locator(".reasoning-preview");
   await preview.getByText("Planning the answer.").waitFor();
+  assert.equal(await reasoning.locator(".rich-message").count(), 1, "full mode keeps collapsed reasoning available");
   assert.equal(await reasoning.locator(".rich-message").getByText("Planning the answer.").isVisible(), false);
   assert.equal(await page.getByText("The final answer.").count(), 0);
   await page
@@ -117,9 +118,18 @@ try {
   moreReasoning.resolve();
   await preview.getByText("Latest reasoning update.").waitFor();
   await page.locator("details.reasoning summary").click();
+  await reasoning.locator(".rich-message").getByText("Planning the answer.").waitFor();
   assert.equal(await reasoning.locator(".rich-message").getByText("Planning the answer.").isVisible(), true);
   assert.equal(await preview.isVisible(), false);
+  await reasoning.locator(".rich-message").evaluate((element) => { element.dataset.testPreserved = "yes"; });
+  await reasoning.locator("summary").click();
+  await page.waitForFunction(() => !document.querySelector("details.reasoning").open);
+  assert.equal(await reasoning.locator(".rich-message").getAttribute("data-test-preserved"), "yes");
+  await reasoning.locator("summary").click();
+  await reasoning.locator(".rich-message").getByText("Planning the answer.").waitFor();
+  assert.equal(await reasoning.locator(".rich-message").getAttribute("data-test-preserved"), "yes");
   const inspector = page.locator(".response-inspector").first();
+  assert.equal(await inspector.locator(".response-inspector-content").count(), 1, "full mode keeps collapsed inspector details available");
   const field = (name) =>
     inspector
       .locator("dl > div")
@@ -131,6 +141,14 @@ try {
   await explanationButton.press("Enter");
   assert.equal(await explanationButton.getAttribute("aria-expanded"), "true");
   await inspector.getByText("Provider values come from the selected provider.", { exact: false }).waitFor();
+  await inspector.locator(".response-inspector-content").evaluate((element) => { element.dataset.testPreserved = "yes"; });
+  await inspector.locator("summary").press("Enter");
+  await page.waitForFunction(() => !document.querySelector(".response-inspector").open);
+  assert.equal(await inspector.locator(".response-inspector-content").getAttribute("data-test-preserved"), "yes");
+  await inspector.locator("summary").press("Enter");
+  await explanationButton.waitFor();
+  assert.equal(await explanationButton.getAttribute("aria-expanded"), "true");
+  assert.equal(await inspector.locator(".response-inspector-content").getAttribute("data-test-preserved"), "yes");
   await explanationButton.press("Enter");
   assert.equal(await explanationButton.getAttribute("aria-expanded"), "false");
   assert.equal(await field("Provider").innerText(), "LM Studio");

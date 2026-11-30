@@ -23,11 +23,14 @@ const toolLabels: Record<string, string> = {
 export function ToolExecutionCard({
   execution,
   locale,
+  lazy = false,
 }: {
   execution: ToolExecution;
   locale: Locale;
+  lazy?: boolean;
 }) {
   const [copyNotice, setCopyNotice] = useState<{ kind: "code" | "result"; message: string } | null>(null);
+  const [hasOpened, setHasOpened] = useState(false);
   const t = (text: string) => translate(locale, text);
   const result = execution.result;
   const status = result
@@ -49,6 +52,7 @@ export function ToolExecutionCard({
     <details
       className="tool-execution"
       data-status={result?.status ?? "running"}
+      onToggle={(event) => { if (event.currentTarget.open) setHasOpened(true); }}
     >
       <summary>
         <Code2 size={16} aria-hidden="true" />
@@ -64,7 +68,7 @@ export function ToolExecutionCard({
         )}
         <ChevronDown size={15} aria-hidden="true" />
       </summary>
-      <div className="tool-execution-body">
+      {(!lazy || hasOpened) && <div className="tool-execution-body">
         {execution.code && (
           <>
             <div className="tool-heading"><h4>{t(execution.name === "javascript.execute" ? "JavaScript source" : "Tool input")}</h4><span className="tool-copy"><span role="status" aria-live="polite">{copyNotice?.kind === "code" ? copyNotice.message : ""}</span><button type="button" onClick={() => void copy("code", execution.code)} aria-label={t("Copy code")} title={t("Copy code")}><Copy size={14} aria-hidden="true" /></button></span></div>
@@ -105,7 +109,7 @@ export function ToolExecutionCard({
         {result?.truncated && (
           <p className="muted">{t("Execution output was truncated.")}</p>
         )}
-      </div>
+      </div>}
     </details>
   );
 }

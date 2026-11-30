@@ -58,6 +58,7 @@ try {
                   ? `${message.content}\n\n\`\`\`javascript\nconst retained = true;\n\`\`\``
                   : message.content,
               attachments: i === 398 ? [{ id: "file", name: "notes.txt", mime: "text/plain", size: 4, data: "test" }] : undefined,
+              reasoning: i === 397 ? "Reasoning example.\n\n```html\n<div>Reasoning preview</div>\n```" : undefined,
               toolExecutions: i === 399 ? [{ id: "tool", name: "text_tool", code: "input", startedAt: 1700000000000, result: { status: "success", durationMs: 1, console: [], value: { text: "done" } } }] : undefined,
             })),
           });
@@ -89,6 +90,7 @@ try {
     list = page.locator(".messages"),
     rows = list.locator(".message");
   assert.equal(await rows.count(), 400);
+  assert.equal(await list.locator(".response-inspector-content").count(), await list.locator(".response-inspector").count(), "full mode retains collapsed inspector content for browser Find");
   const enable = async () => {
     await page.getByRole("button", { name: "Settings", exact: true }).click();
     await page.getByRole("button", { name: "Appearance", exact: true }).click();
@@ -364,6 +366,9 @@ try {
   );
   assert.ok((await rows.count()) < 100, "rich content should remain virtualized");
   await page.getByText("notes.txt", { exact: false }).waitFor();
+  assert.equal(await list.locator('[data-message-id="rich-397"] .reasoning .rich-message').count(), 0);
+  assert.equal(await list.locator('[data-message-id="rich-397"] .response-inspector-content').count(), 0);
+  assert.equal(await list.locator('[data-message-id="rich-399"] .tool-execution-body').count(), 0);
   await list.locator('[data-message-id="rich-396"]').getByRole("button", { name: "Copy", exact: true }).focus();
   await pane.evaluate((el) => { el.dispatchEvent(new WheelEvent("wheel", { deltaY: -1, bubbles: true })); el.scrollTop = 0; });
   await page.getByText("Virtual message 0.", { exact: false }).waitFor();
@@ -384,16 +389,39 @@ try {
   assert.ok(Math.abs(beforePress.x - afterPress.x) < 2 && Math.abs(beforePress.y - afterPress.y) < 2, "retaining a message must not move the pressed control");
   await page.mouse.up();
   await list.locator('[data-message-id="rich-397"]').getByRole("button", { name: "Close preview", exact: true }).waitFor({ state: "attached" });
-  await list.locator('[data-message-id="rich-397"] iframe').waitFor({ state: "attached" });
-  await page.evaluate(() => { window.testPreviewFrame = document.querySelector('[data-message-id="rich-397"] iframe'); });
+  await list.locator('[data-message-id="rich-397"] .message-answer iframe').waitFor({ state: "attached" });
+  const reasoning = list.locator('[data-message-id="rich-397"] .reasoning');
+  await reasoning.locator("summary").click();
+  await reasoning.getByRole("button", { name: "Preview", exact: true }).click();
+  await reasoning.locator("iframe").waitFor({ state: "attached" });
+  await page.evaluate(() => { window.testPreviewFrame = document.querySelector('[data-message-id="rich-397"] .message-answer iframe'); window.testReasoningFrame = document.querySelector('[data-message-id="rich-397"] .reasoning iframe'); });
+  await reasoning.locator("summary").click();
+  await page.waitForFunction(() => !document.querySelector('[data-message-id="rich-397"] .reasoning').open);
+  assert.equal(await reasoning.locator("iframe").count(), 1, "closing reasoning must not destroy its active preview");
+  const inspector = list.locator('[data-message-id="rich-397"] .response-inspector');
+  await inspector.locator("summary").click();
+  await inspector.locator(".response-inspector-content").waitFor();
+  await inspector.getByRole("button", { name: "Explain metric sources" }).click();
+  await inspector.locator(".response-inspector-content").evaluate((element) => { element.dataset.testPreserved = "yes"; });
+  await inspector.locator("summary").click();
+  await page.waitForFunction(() => !document.querySelector('[data-message-id="rich-397"] .response-inspector').open);
+  assert.equal(await inspector.locator(".response-inspector-content").getAttribute("data-test-preserved"), "yes", "closing an opened inspector must preserve its DOM");
+  assert.equal(await inspector.locator(".response-explain-button").getAttribute("aria-expanded"), "true");
   await pane.evaluate((el) => { el.dispatchEvent(new WheelEvent("wheel", { deltaY: -1, bubbles: true })); el.scrollTop = 0; });
   await page.getByText("Virtual message 0.", { exact: false }).waitFor();
   assert.equal(await list.getAttribute("data-virtualized"), "true");
   assert.ok((await rows.count()) < 100, "preview should pin only its message");
-  assert.equal(await page.evaluate(() => document.querySelector('[data-message-id="rich-397"] iframe') === window.testPreviewFrame), true, "open preview must stay mounted while reading elsewhere");
+  assert.equal(await page.evaluate(() => document.querySelector('[data-message-id="rich-397"] .message-answer iframe') === window.testPreviewFrame && document.querySelector('[data-message-id="rich-397"] .reasoning iframe') === window.testReasoningFrame), true, "answer and collapsed reasoning previews must stay mounted while reading elsewhere");
   await page.getByRole("button", { name: "Jump to latest" }).click();
   await list.locator(".tool-execution > summary").click();
   assert.equal(await list.locator(".tool-execution").getAttribute("open"), "");
+  await list.locator(".tool-execution-body").waitFor();
+  await list.locator(".tool-execution-body").evaluate((element) => { element.dataset.testPreserved = "yes"; });
+  await list.locator(".tool-execution > summary").click();
+  await page.waitForFunction(() => !document.querySelector(".tool-execution").open);
+  assert.equal(await list.locator(".tool-execution-body").getAttribute("data-test-preserved"), "yes");
+  await list.locator(".tool-execution > summary").click();
+  await list.locator(".tool-execution-body").waitFor();
   await pane.evaluate((el) => { el.dispatchEvent(new WheelEvent("wheel", { deltaY: -1, bubbles: true })); el.scrollTop = 0; });
   await page.getByText("Virtual message 0.", { exact: false }).waitFor();
   assert.equal(await list.locator(".tool-execution").getAttribute("open"), "", "expanded tool remains mounted");
@@ -401,7 +429,7 @@ try {
   assert.ok((await rows.count()) < 100);
   await list.locator('[data-message-id="rich-396"]').waitFor({ state: "detached", timeout: 10000 });
   assert.equal(await list.locator('[data-message-id="rich-398"] pre').getAttribute("data-wrap"), "true", "automatic cleanup must preserve code wrap state");
-  assert.equal(await page.evaluate(() => document.querySelector('[data-message-id="rich-397"] iframe') === window.testPreviewFrame), true, "automatic cleanup must keep the same open preview");
+  assert.equal(await page.evaluate(() => document.querySelector('[data-message-id="rich-397"] .message-answer iframe') === window.testPreviewFrame && document.querySelector('[data-message-id="rich-397"] .reasoning iframe') === window.testReasoningFrame), true, "automatic cleanup must keep both previews");
   const anchorBeforeRelease = await pane.evaluate((el) => {
     const top = el.getBoundingClientRect().top;
     const row = [...el.querySelectorAll(".messages > [data-message-id]")].find((item) => item.getBoundingClientRect().bottom > top);
@@ -409,11 +437,11 @@ try {
   });
   await page.getByRole("button", { name: "Release inactive views" }).click();
   await page.getByText(/Released \d+ inactive views; \d+ remain protected\./).first().waitFor();
-  assert.equal(await page.evaluate(() => document.querySelector('[data-message-id="rich-397"] iframe') === window.testPreviewFrame), true);
+  assert.equal(await page.evaluate(() => document.querySelector('[data-message-id="rich-397"] .message-answer iframe') === window.testPreviewFrame), true);
   assert.equal(await list.locator(".tool-execution").getAttribute("open"), "");
   page.once("dialog", async (dialog) => { assert.match(dialog.message(), /open previews/i); await dialog.dismiss(); });
   await page.getByRole("button", { name: "Release all retained views" }).click();
-  assert.equal(await list.locator('[data-message-id="rich-397"] iframe').count(), 1, "cancelling release preserves the preview");
+  assert.equal(await list.locator('[data-message-id="rich-397"] iframe').count(), 2, "cancelling release preserves both previews");
   page.once("dialog", async (dialog) => { assert.match(dialog.message(), /Running preview code may stop/); await dialog.accept(); });
   await page.getByRole("button", { name: "Release all retained views" }).click();
   await page.waitForFunction(() => !document.querySelector('[data-message-id="rich-397"]'));

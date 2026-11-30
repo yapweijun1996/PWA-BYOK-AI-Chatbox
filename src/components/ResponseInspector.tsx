@@ -9,12 +9,15 @@ import type { Message } from "../types";
 export const ResponseInspector = memo(function ResponseInspector({
   message,
   locale,
+  lazy = false,
 }: {
   message: Message;
   locale: Locale;
+  lazy?: boolean;
 }) {
   const t = (text: string) => translate(locale, text);
   const [explainSources, setExplainSources] = useState(false);
+  const [hasOpened, setHasOpened] = useState(false);
   const telemetry = message.telemetry;
   const usage = telemetry?.usage;
   const cost = telemetry?.cost;
@@ -198,7 +201,7 @@ export const ResponseInspector = memo(function ResponseInspector({
   };
 
   return (
-    <details className="response-inspector">
+    <details className="response-inspector" onToggle={(event) => { if (event.currentTarget.open) setHasOpened(true); }}>
       <summary
         aria-label={
           metrics.length
@@ -217,7 +220,7 @@ export const ResponseInspector = memo(function ResponseInspector({
         </span>
         <ChevronDown size={15} aria-hidden="true" />
       </summary>
-      <div className="response-inspector-content">
+      {(!lazy || hasOpened) && <div className="response-inspector-content">
         <h3>{title}</h3>
         <button
           type="button"
@@ -298,7 +301,7 @@ export const ResponseInspector = memo(function ResponseInspector({
             )}
           </p>
         )}
-      </div>
+      </div>}
     </details>
   );
 });
