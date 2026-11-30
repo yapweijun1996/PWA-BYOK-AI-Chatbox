@@ -35,6 +35,40 @@ A local comparison used the same synthetic fixture and environment described abo
 
 The prototype measurements were taken near the end of the synthetic conversation after two animation frames; mounted counts and timings vary with content and viewport. Run `VIRTUAL=1 node scripts/benchmark-long-conversation.mjs` for the opt-in case. The comparison does not establish performance on real phones or for conversations that deliberately fall back to full mode.
 
+## Retained-view stress measurements (2026-11-30)
+
+Measured on v0.2.51 with headless Chromium 156.0.8078.79 and Node 24.22.3, Linux x86-64 on AMD EPYC 9V74, 1280×800 viewport, five visible logical CPUs and a cgroup quota of four CPUs. Each of three runs for each scenario used a new browser and isolated profile. The production build ran locally; the shell was warmed by an initial navigation, the service worker was blocked, and a synthetic 1,000-message conversation containing Markdown, a code block and a completed tool card was seeded into IndexedDB. No provider, real conversation or API key was used. These are local synthetic observations, not mobile or cold-start performance budgets.
+
+The inactive-view stress case programmatically focuses message controls while holding a synthetic pointer down, deliberately suspending automatic cleanup until pointer-up. It is an adverse sustained-interaction scenario, not ordinary idle behavior. The protected-card case opens completed tool cards; the preview case opens static sandboxed HTML previews. Scripted interactions and scrolling are not human-speed simulations. In each table, values are medians of three independent runs. The input figures are the median of each run's p50 and p95 over 25 Playwright `fill` operations, each followed by two animation frames; they include driver and frame scheduling and are **not** physical key-to-paint measurements. The baseline's roughly 33 ms includes the two-frame wait.
+
+Before each sample, CDP requests garbage collection for the main page target. **JS heap** is that target's `JSHeapUsedSize`, not the heap of every iframe or process. **Browser PSS** is the sum of Linux proportional-set sizes for Chromium processes reported by CDP; it apportions shared pages and excludes the Vite server and Playwright driver. All reported process entries were readable in these runs. Neither figure is a peak or total device-memory measurement. DOM counts cover descendants of `.messages` and exclude iframe documents.
+
+| Scenario and checkpoint | Mounted messages | Message DOM descendants | Main JS heap MiB | Browser PSS MiB | Input proxy p50 / p95 ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Tool scenario, no retained views | 4 | 731 | 7.1 | 308.4 | 33.4 / 46.9 |
+| 50 expanded tool cards | 53 | 9,649 | 11.0 | 336.2 | 33.4 / 50.0 |
+| 150 expanded tool cards | 153 | 27,849 | 16.6 | 374.7 | 66.7 / 83.6 |
+| 300 expanded tool cards | 303 | 55,149 | 25.1 | 437.4 | 100.1 / 134.8 |
+| After confirmed release of 300 cards | 6 | 1,096 | 9.4 | 332.4 | 33.3 / 45.6 |
+| 300 inactive views under held-pointer stress | 303 | 55,149 | 25.0 | 416.4 | 100.1 / 145.2 |
+| After pointer-up and idle cleanup | 8 | 1,460 | 9.4 | 320.4 | 33.4 / 46.0 |
+
+All 300 open tool cards remained mounted during the idle protection check. The median end-to-end time for the confirmed release, including Playwright interaction, the confirmation and waiting for two frames after most offscreen rows disappeared, was **1,777 ms**. This is wall time, not a measurement of main-thread blocking or a pure algorithm benchmark. In the held-pointer stress case, automatic cleanup reached fewer than half the retained rows after a median **1,741 ms** from pointer-up; this includes the deliberate 1,500 ms quiet period and polling. Five of the original 300 remained in the rendered window. Release removes retention, so views still in the current window can remain mounted.
+
+| Static HTML preview checkpoint | Mounted messages / preview frames | Main JS heap MiB | Browser PSS MiB | Input proxy p50 / p95 ms |
+| --- | ---: | ---: | ---: | ---: |
+| No retained previews | 4 / 0 | 7.1 | 310.5 | 33.3 / 33.5 |
+| 10 open previews | 13 / 10 | 9.1 | 343.2 | 33.3 / 34.1 |
+| 25 open previews | 28 / 25 | 10.5 | 374.4 | 33.3 / 46.1 |
+| 50 open previews | 52 / 50 | 12.5 | 421.5 | 50.0 / 62.9 |
+| After confirmed release | 5 / 3 | 10.2 | 401.7 | 33.3 / 33.9 |
+
+All 50 preview frames remained mounted during the idle protection check. The three frames still present after release were in the current window. In a **separate three-run follow-up**, its median browser PSS was 309.2 MiB at baseline, 420.9 MiB with 50 previews, and 400.4 MiB after release with three frames still visible. After scrolling to untouched messages and confirming zero preview frames, it was 338.1 MiB; after another 10 seconds and a main-target GC it was 331.7 MiB. This residual difference does not establish a leak: Chromium process lifecycle, allocators, caches and measurement noise can retain memory. No heap snapshot or long-duration leak analysis was performed.
+
+The clearest next targets are reducing the cost of many protected rows and profiling confirmed bulk release; preserving active previews and focus still takes priority. Validate any improvement with repeated device measurements, browser traces and real mobile/assistive-technology testing before considering default-on rollout.
+
+Reproduce with `npm run build`, then `npm run preview -- --port 55167 --strictPort` in another terminal, followed by `node scripts/benchmark-retained-views.mjs`. Use `TEST_BASE_URL`, `MESSAGE_COUNT` (at least 400), `REPETITIONS`, or `SCENARIOS=inactive,tool,preview` to adjust the run. Add `SCENARIOS=preview PREVIEW_RELEASE_DELAY_MS=10000` for the zero-frame follow-up. Linux `/proc` permissions are required for process PSS; an unavailable sample is reported as `null`. The raw synthetic measurements are available in [main run](benchmarks/retained-views-2026-11-30.ndjson) and [zero-frame follow-up](benchmarks/retained-preview-release-2026-11-30.ndjson). The added delay option and its metadata were added after the main run; its default zero-delay behavior matches that run.
+
 ## Later virtualization work (design only)
 
 **Goal:** bound mounted message DOM for large active branches while retaining branch isolation, reliable scroll anchoring and explicit access to every message. Do not change the persisted conversation schema or provider request history.
