@@ -34,6 +34,21 @@ async function checkToolbar(panel, description) {
     }
   }
 }
+async function checkNotice(panel, description) {
+  const notice = panel.locator(".rich-preview-notice");
+  const layout = await notice.evaluate(el => {
+    const content = el.querySelector(".rich-preview-notice-content");
+    const button = el.querySelector("button");
+    const reference = document.getElementById(button.getAttribute("aria-describedby"));
+    const contentBox = content.getBoundingClientRect();
+    const buttonBox = button.getBoundingClientRect();
+    return { width: el.clientWidth, scrollWidth: el.scrollWidth, height: el.clientHeight, scrollHeight: el.scrollHeight, contentBottom: contentBox.bottom, buttonTop: buttonBox.top, buttonHeight: buttonBox.height, described: Boolean(reference && content.contains(reference) && reference.textContent.trim()) };
+  });
+  assert.ok(layout.scrollWidth <= layout.width + 1 && layout.scrollHeight <= layout.height + 1, `${description}: notice content is clipped`);
+  assert.ok(layout.contentBottom <= layout.buttonTop + 1, `${description}: notice action should follow the text`);
+  assert.ok(layout.buttonHeight >= 44, `${description}: notice action is too short for touch`);
+  assert.ok(layout.described, `${description}: action needs its safety description`);
+}
 try {
   const page = await browser.newPage({ locale: "en-US", viewport: { width: 390, height: 844 } });
   await page.addInitScript(() => {
@@ -83,6 +98,8 @@ try {
     await page.setViewportSize({ width, height: 844 });
     await checkToolbar(blocks.nth(0), `${width}px inline`);
     await checkToolbar(blocks.nth(4), `${width}px JavaScript`);
+    await checkNotice(blocks.nth(0), `${width}px static`);
+    await checkNotice(blocks.nth(4), `${width}px JavaScript`);
   }
   await page.setViewportSize({ width: 320, height: 844 });
   for (const language of ["ms", "zh-CN", "en"]) {
@@ -92,10 +109,12 @@ try {
     await waitForSavedSettings(page, { language });
     await page.locator(".topbar-more").evaluate(el => { el.open = false; });
     await checkToolbar(blocks.nth(0), `${language} inline`);
+    await checkNotice(blocks.nth(0), `${language} inline`);
     await blocks.nth(0).locator(".rich-preview-controls button").last().click();
     const localDialog = page.locator("dialog.rich-preview-dialog");
     await localDialog.waitFor();
     await checkToolbar(localDialog, `${language} full screen`);
+    await checkNotice(localDialog, `${language} full screen`);
     await localDialog.locator(".rich-preview-controls button").last().click();
     await localDialog.waitFor({ state: "detached" });
   }
@@ -103,6 +122,7 @@ try {
   const narrowPanel = blocks.nth(0).locator(".rich-code-preview");
   await narrowPanel.evaluate(el => { el.style.width = "300px"; el.style.boxSizing = "border-box"; });
   await checkToolbar(blocks.nth(0), "narrow panel in desktop viewport");
+  await checkNotice(blocks.nth(0), "narrow panel in desktop viewport");
   await narrowPanel.evaluate(el => { el.style.removeProperty("width"); el.style.removeProperty("box-sizing"); });
   await page.setViewportSize({ width: 390, height: 844 });
   const html = blocks.nth(0).frameLocator("iframe");
@@ -156,6 +176,9 @@ try {
   await blocks.nth(0).getByText("Interactive preview can navigate to external sites", { exact: false }).waitFor();
   await blocks.nth(0).getByRole("button", { name: "Enable interactive preview" }).click();
   await html.locator("#title").getByText("Rendered HTML").waitFor();
+  await checkNotice(blocks.nth(0), "interactive preview");
+  assert.equal(await blocks.nth(0).getByText("Static preview disables scripts and removes external links.", { exact: false }).count(), 0, "interactive mode must not claim that scripts are disabled");
+  await blocks.nth(0).getByText("Interactive preview can navigate to external sites", { exact: false }).waitFor();
   assert.equal(await html.locator("body").getAttribute("data-isolated"), "yes");
   assert.equal(await page.locator("body").getAttribute("data-compromised"), null);
   const consolePanel = blocks.nth(0).locator(".rich-preview-console");

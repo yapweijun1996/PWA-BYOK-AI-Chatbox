@@ -5,7 +5,7 @@ import { previewDocument } from "../web-preview";
 import { PreviewConsole } from "./PreviewConsole";
 import type { ConsoleEntry } from "../js-tool-runtime";
 import type { CSSProperties, ReactNode } from "react";
-import { CirclePause, Download, Maximize2, Minimize2, PanelLeft, Pause, Play } from "lucide-react";
+import { CirclePause, Download, Maximize2, Minimize2, PanelLeft, Pause, Play, ShieldCheck, TriangleAlert } from "lucide-react";
 import { downloadPreview, javascriptPreviewReport } from "../preview-export";
 import { pauseStaticPreviewEvent } from "../preview-resources";
 import { subscribePreviewMessages } from "../preview-console-router";
@@ -28,6 +28,8 @@ export function WebPreview({ source, language, locale, highlightedCode }: { sour
   const panelRef = useRef<HTMLElement>(null);
   const sourceId = useId();
   const pauseNoteId = useId();
+  const previewRiskId = useId();
+  const javascriptNoteId = useId();
   const pauseButton = useRef<HTMLButtonElement>(null);
   const resumeButton = useRef<HTMLButtonElement>(null);
   const restorePauseFocus = useRef(false);
@@ -135,22 +137,20 @@ export function WebPreview({ source, language, locale, highlightedCode }: { sour
     <div className="rich-preview-output">
     {javascript ? <>
       <div className="rich-preview-notice">
-      <p className="rich-code-preview-note">{translate(locale, "JavaScript runs offline with a time and memory limit. Browser APIs and timers are unavailable.")}</p>
-      <button type="button" className="rich-code-copy" onClick={() => running ? execution.current?.abort() : void run()}>{translate(locale, running ? "Stop execution" : "Run offline")}</button>
+      <div className="rich-preview-notice-content"><div className="rich-preview-notice-row"><ShieldCheck size={16} aria-hidden="true" /><p id={javascriptNoteId} className="rich-code-preview-note">{translate(locale, "JavaScript runs offline with a time and memory limit. Browser APIs and timers are unavailable.")}</p></div></div>
+      <button type="button" className="rich-code-copy" aria-describedby={javascriptNoteId} onClick={() => running ? execution.current?.abort() : void run()}>{translate(locale, running ? "Stop execution" : "Run offline")}</button>
       </div>
       {running && <p role="status" className="rich-preview-running">{translate(locale, "Running JavaScript")}</p>}
       {result && <div role="status" className="rich-preview-result" data-status={result.status}><strong>{translate(locale, "Execution status")}: {statusLabel && translate(locale, statusLabel)}</strong>{result.error && <p>{translateNotice(locale, result.error.message)}</p>}{advice && <p>{translate(locale, advice)}</p>}{result.value && <><strong>{translate(locale, "Execution result")}</strong><pre tabIndex={0}>{result.value.text}</pre></>}</div>}
       {result && <PreviewConsole entries={entries} truncated={truncated} onClear={clearConsole} locale={locale} expandOnError={result.status === "error"} />}
     </> : <>
       <div className="rich-preview-notice">
-      <div>
-      <p className="rich-code-preview-note">{translate(locale, "Static preview disables scripts and removes external links. Browser resource policies still apply.")}</p>
-      {!interactive && <p id={pauseNoteId} className="rich-code-preview-note">{translate(locale, "Pausing resets temporary changes, inputs and scroll position.")}</p>}
-      <p className="rich-code-preview-note">{translate(locale, "Interactive preview can navigate to external sites and may not stop if scripts hang. Only run trusted code.")}</p>
-      {interactive && <p className="rich-code-preview-note">{translate(locale, "The download contains the original static preview; interactive changes and scripts are not included.")}</p>}
-      {interactive && <p className="rich-code-preview-note">{translate(locale, "Full screen restarts the preview.")}</p>}
+      <div className="rich-preview-notice-content">
+      {!interactive && <div className="rich-preview-notice-row"><ShieldCheck size={16} aria-hidden="true" /><div className="rich-preview-notice-copy"><p className="rich-code-preview-note">{translate(locale, "Static preview disables scripts and removes external links. Browser resource policies still apply.")}</p><p id={pauseNoteId} className="rich-code-preview-note">{translate(locale, "Pausing resets temporary changes, inputs and scroll position.")}</p></div></div>}
+      <div className="rich-preview-notice-row" data-risk="true"><TriangleAlert size={16} aria-hidden="true" /><p id={previewRiskId} className="rich-code-preview-note">{translate(locale, "Interactive preview can navigate to external sites and may not stop if scripts hang. Only run trusted code.")}</p></div>
+      {interactive && <div className="rich-preview-notice-extra"><p className="rich-code-preview-note">{translate(locale, "The download contains the original static preview; interactive changes and scripts are not included.")}</p><p className="rich-code-preview-note">{translate(locale, "Full screen restarts the preview.")}</p></div>}
       </div>
-      <button type="button" className="rich-code-copy" aria-pressed={interactive} disabled={paused} onClick={() => { received.current = 0; resetConsole(); setInteractive((value) => !value); }}>{translate(locale, interactive ? "Stop interactive preview" : "Enable interactive preview")}</button>
+      <button type="button" className="rich-code-copy" aria-describedby={previewRiskId} aria-pressed={interactive} disabled={paused} onClick={() => { received.current = 0; resetConsole(); setInteractive((value) => !value); }}>{translate(locale, interactive ? "Stop interactive preview" : "Enable interactive preview")}</button>
       </div>
       <div className="rich-preview-viewport">{paused ? <div className="rich-preview-paused">
         <div className="rich-preview-paused-content">
