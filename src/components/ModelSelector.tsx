@@ -22,6 +22,8 @@ export function ModelSelector({
   triggerRef,
   topbarStatus,
   modelId,
+  unavailableReason,
+  triggerLabel,
 }: {
   locale: Locale;
   autoFocusSearch: boolean;
@@ -34,6 +36,8 @@ export function ModelSelector({
   triggerRef?: RefObject<HTMLButtonElement | null>;
   topbarStatus?: string;
   modelId?: string;
+  unavailableReason?: (provider: ProviderId, option: ModelOption) => string | undefined;
+  triggerLabel?: string;
 }) {
   const t = (text: string) => translate(locale, text);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -84,12 +88,12 @@ export function ModelSelector({
           if (triggerRef) triggerRef.current = element;
         }}
         title={
-          topbarStatus
+          triggerLabel ? t(triggerLabel) : topbarStatus
             ? `${labels[provider]} · ${modelId || name} · ${t(topbarStatus)}`
             : selected?.id || name
         }
         aria-label={
-          topbarStatus
+          triggerLabel ? t(triggerLabel) : topbarStatus
             ? `${t("Choose model in topbar")} · ${labels[provider]} · ${name} · ${t(topbarStatus)}`
             : selected
               ? `${t("Choose model")} · ${name}`
@@ -105,7 +109,7 @@ export function ModelSelector({
         }}
       >
         {topbarStatus && <Sparkles size={18} aria-hidden="true" />}
-        <span>{name}</span>
+        <span>{triggerLabel ? t(triggerLabel) : name}</span>
         {topbarStatus && (
           <span
             className="provider-dot"
@@ -187,12 +191,15 @@ export function ModelSelector({
                   {group.options.slice(0, 30).map((option) => {
                     const active =
                       group.provider === provider && option.id === selected?.id;
+                    const unavailable = unavailableReason?.(group.provider, option);
                     return (
                       <button
                         className="model-option"
                         type="button"
                         key={option.id}
                         aria-pressed={active}
+                        disabled={Boolean(unavailable)}
+                        title={unavailable ? t(unavailable) : undefined}
                         onClick={() => {
                           onSelect(group.provider, option);
                           dialog.current?.close();
@@ -201,6 +208,7 @@ export function ModelSelector({
                         <span>
                           <strong>{compactModelName(option)}</strong>
                           <code>{option.id}</code>
+                          {unavailable && <small>{t(unavailable)}</small>}
                           {(option.vision || option.reasoning) && (
                             <small className="model-capabilities">
                               {[

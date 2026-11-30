@@ -45,6 +45,7 @@ function App({
   const workspace = useWorkspace({ initial, onInitialCommit });
   const toolsHelpId = useId();
   const [messageAction, setMessageAction] = useState<MessageAction>();
+  const retryInProgress = useRef(false);
   const [virtualExperiment, setVirtualExperimentState] = useState(() => {
     try { return sessionStorage.getItem("luma:virtual-experiment") === "1"; } catch { return false; }
   });
@@ -87,6 +88,8 @@ function App({
     chat,
     config,
     selectedModel,
+    retrySnapshotFor,
+    retryUnavailableReason,
     inspecting,
     setInspecting,
     setNotice,
@@ -409,10 +412,10 @@ function App({
         {showingSettings && <SettingsView workspace={workspace} virtualExperiment={virtualExperiment} onVirtualExperiment={setVirtualExperiment} />}
       </main>
       {messageAction && messageAction.chatId === chat?.id && (
-        <MessageActionDialog locale={locale} kind={messageAction.kind} current={effective.config} original={messageAction.message.request} branchCount={branchDescendants(chat, messageAction.message.id).size} onClose={() => closeMessageAction(true)} onConfirm={(original) => {
+        <MessageActionDialog locale={locale} kind={messageAction.kind} current={effective.config} original={messageAction.message.request} branchCount={branchDescendants(chat, messageAction.message.id).size} groups={modelGroups} onLoad={loadCatalog} autoFocusSearch={desktopInput} onSettings={() => { closeMessageAction(false); openSettings(); }} snapshotFor={retrySnapshotFor} unavailableReason={retryUnavailableReason} onClose={() => closeMessageAction(true)} onConfirm={(original) => {
           const action = messageAction;
           closeMessageAction(false);
-          if (action.kind === "retry") void retry(original, action.message.id);
+          if (action.kind === "retry") { if (retryInProgress.current) return; retryInProgress.current = true; void retry(original, action.message.id).catch(() => setNotice("Something went wrong.")).finally(() => { retryInProgress.current = false; }); }
           else if (action.kind === "delete") void changeBranch(action.message.id, true);
           else void editMessage(action.message);
         }} />

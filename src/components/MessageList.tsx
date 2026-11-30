@@ -174,7 +174,7 @@ const MessageRow = memo(function MessageRow({
         ) : m.status === "streaming" &&
           !m.reasoning &&
           !m.toolExecutions?.length ? (
-          <p className="muted">{t("Thinking…")}</p>
+          <p className="muted message-thinking" role="status"><RefreshCw size={16} aria-hidden="true" />{t("Thinking…")}</p>
         ) : null}
         {m.attachments?.map((a) => (
           <div className="attachment-label" key={a.id}>

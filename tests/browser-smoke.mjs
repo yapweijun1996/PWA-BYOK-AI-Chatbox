@@ -241,7 +241,7 @@ try {
   await page.reload();
   await page.locator(".response-error").getByText("Provider returned HTTP 503.").waitFor();
   await page.getByRole("button", { name: "Retry", exact: true }).last().click();
-  await page.getByRole("dialog", { name: "Retry reply?" }).getByText("Original model", { exact: true }).waitFor();
+  await page.getByRole("dialog", { name: "Retry reply?" }).getByText("Current model", { exact: true }).waitFor();
   await page.getByRole("dialog", { name: "Retry reply?" }).getByRole("button", { name: "Retry reply", exact: true }).click();
   await page.getByText("Hello from local model").nth(1).waitFor();
   await page.getByRole("button", { name: "Settings", exact: true }).click();

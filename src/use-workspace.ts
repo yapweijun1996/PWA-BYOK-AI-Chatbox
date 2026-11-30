@@ -21,6 +21,7 @@ import type { PreferenceProps } from "./components/Preferences";
 import type { ReplyPhase } from "./components/Composer";
 import { safeDiagnosticLabel, useOriginStorage } from "./workspace-inspection";
 import { responseIdentity } from "./response-telemetry";
+import { configureModel, type ModelOption } from "./model-options";
 import { createReplyRunner, type ProviderObservation } from "./reply-runner";
 import { useAppUpdate } from "./pwa-update";
 import {
@@ -328,6 +329,12 @@ export function useWorkspace({
       ? Boolean(credentialDestination(target))
       : Boolean(credentialFor(target, secrets[target.id])));
   const isConfigured = configured(effective.config);
+  const retrySnapshotFor = (provider: ProviderId, option: ModelOption) => captureRequest(resolveConfig(settings, chat?.configOverride, profileOverride(configureModel(provider === effective.config.id ? effective.config : settings.providers[provider], option))));
+  const retryUnavailableReason = (snapshot?: RequestSnapshot) => {
+    const target = snapshot ? resolveConfig(settings, chat?.configOverride, profileOverride({ ...snapshot, id: snapshot.provider })).config : effective.config;
+    if (!target.model.trim()) return "Choose a model before retrying.";
+    return configured(target) ? undefined : "API key or provider connection is unavailable. Configure the provider to use this model.";
+  };
   const desktopInput = desktop && matchMedia("(pointer: fine)").matches;
   const hasDraft = Boolean(chat?.draft.trim() || files.length);
   const replySave = state.replySaves.get(active);
@@ -647,6 +654,8 @@ export function useWorkspace({
     providerStatus,
     selectedModel,
     isConfigured,
+    retrySnapshotFor,
+    retryUnavailableReason,
     checking,
     updateLabel,
     check,

@@ -12,6 +12,10 @@
   min-width: 0;
 }
 .message[data-search-match="true"] .bubble { outline: 2px solid var(--color-focus); outline-offset: 3px; }
+.message-thinking { display: flex; align-items: center; gap: 8px; }
+.message-thinking svg { animation: message-thinking-spin 1.2s linear infinite; }
+@keyframes message-thinking-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .message-thinking svg { animation: none; } }
 .message.user .avatar {
   background: var(--color-user-bg);
   color: var(--color-user-text);

@@ -317,6 +317,9 @@
 .retry-dialog .retry-choices legend { margin-bottom: 8px; color: var(--color-text); }
 .retry-dialog .retry-choices label { gap: 12px; min-height: 62px; padding: 11px 12px; border-radius: var(--radius-medium); }
 .retry-dialog .retry-choices label[data-selected="true"] { border-color: var(--color-accent); background: var(--color-soft); }
+.retry-dialog .retry-choices label[data-disabled="true"] { color: var(--color-muted); }
+.retry-model-selector { display: grid; gap: 6px; margin-bottom: 14px; font-size: var(--font-caption); }
+.retry-model-selector .model-pill { width: 100%; max-width: 100%; justify-content: space-between; }
 .retry-dialog .retry-choices input { flex: none; accent-color: var(--color-accent); }
 .retry-model-icon { flex: none; color: var(--color-muted); }
 .retry-dialog .retry-choices small { line-height: 1.4; }

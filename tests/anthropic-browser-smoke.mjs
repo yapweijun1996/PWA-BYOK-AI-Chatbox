@@ -82,9 +82,8 @@ try {
   const currentRadio = retryDialog.getByRole("radio", { name: /Current model/ });
   const originalRadio = retryDialog.getByRole("radio", { name: /Original model/ });
   await currentRadio.focus();
-  await page.keyboard.press("ArrowDown");
-  assert.equal(await originalRadio.isChecked(), true);
-  assert.equal(await originalRadio.locator("..").getAttribute("data-selected"), "true");
+  assert.equal(await currentRadio.isChecked(), true);
+  assert.equal(await originalRadio.count(), 0, "identical current and original models appear once");
   await retryDialog
     .getByRole("button", { name: "Cancel", exact: true })
     .click();
@@ -108,6 +107,7 @@ try {
   await retryDialog
     .getByText("Anthropic · claude-new", { exact: true })
     .waitFor();
+  assert.equal(await originalRadio.count(), 1, "a distinct original model remains available");
   await retryDialog.getByText("Original model", { exact: true }).click();
   await retryDialog
     .getByRole("button", { name: "Retry reply", exact: true })

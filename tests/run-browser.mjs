@@ -67,6 +67,7 @@ try {
     "tests/scrollbar-smoke.mjs",
     "tests/browser-smoke.mjs",
     "tests/anthropic-browser-smoke.mjs",
+    "tests/retry-model-smoke.mjs",
     "tests/branching-smoke.mjs",
     "tests/branch-isolation-smoke.mjs",
     "tests/search-branches-smoke.mjs",

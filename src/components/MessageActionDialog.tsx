@@ -3,6 +3,9 @@ import { Cpu, Info, RefreshCw, X } from "lucide-react";
 import { interpolate, translate, type Locale } from "../i18n";
 import { labels, type ProviderConfig } from "../types";
 import type { RequestSnapshot } from "../request-config";
+import { ModelSelector, type ModelGroup } from "./ModelSelector";
+import type { ModelOption } from "../model-options";
+import type { ProviderId } from "../types";
 
 export function MessageActionDialog({
   locale,
@@ -12,6 +15,12 @@ export function MessageActionDialog({
   branchCount,
   onClose,
   onConfirm,
+  groups,
+  onLoad,
+  onSettings,
+  snapshotFor,
+  unavailableReason,
+  autoFocusSearch,
 }: {
   locale: Locale;
   kind: "retry" | "edit" | "delete";
@@ -20,12 +29,31 @@ export function MessageActionDialog({
   branchCount?: number;
   onClose: () => void;
   onConfirm: (original?: RequestSnapshot) => void;
+  groups: ModelGroup[];
+  onLoad: (provider: ProviderId) => Promise<ModelOption[]>;
+  onSettings: () => void;
+  snapshotFor: (provider: ProviderId, option: ModelOption) => RequestSnapshot;
+  unavailableReason: (snapshot?: RequestSnapshot) => string | undefined;
+  autoFocusSearch: boolean;
 }) {
   const t = (text: string) => translate(locale, text);
   const title = useId();
   const description = useId();
   const dialog = useRef<HTMLDialogElement>(null);
-  const [choice, setChoice] = useState<"current" | "original">("current");
+  const distinctOriginal = original && (original.provider !== current.id || original.model !== current.model) ? original : undefined;
+  const [choice, setChoice] = useState<"current" | "original" | "custom">(() => unavailableReason() && distinctOriginal && !unavailableReason(distinctOriginal) ? "original" : "current");
+  const [custom, setCustom] = useState<RequestSnapshot>();
+  const selected = choice === "original" ? distinctOriginal : choice === "custom" ? custom : undefined;
+  const disabledReason = unavailableReason(selected);
+  const currentUnavailable = unavailableReason();
+  const originalUnavailable = distinctOriginal && unavailableReason(distinctOriginal);
+  const submitting = useRef(false);
+  const chooseModel = (provider: ProviderId, option: ModelOption) => {
+    const snapshot = snapshotFor(provider, option);
+    if (snapshot.provider === current.id && snapshot.model === current.model) setChoice("current");
+    else if (distinctOriginal && snapshot.provider === distinctOriginal.provider && snapshot.model === distinctOriginal.model) setChoice("original");
+    else { setCustom(snapshot); setChoice("custom"); }
+  };
   useLayoutEffect(() => {
     const element = dialog.current!;
     element.showModal();
@@ -65,11 +93,12 @@ export function MessageActionDialog({
             </p>
             <fieldset className="retry-choices">
               <legend>{t("Choose a model")}</legend>
-              <label data-selected={choice === "current"}>
+              <label data-selected={choice === "current"} data-disabled={Boolean(currentUnavailable)}>
                 <input
                   type="radio"
                   name="retry-model"
                   checked={choice === "current"}
+                  disabled={Boolean(currentUnavailable)}
                   onChange={() => setChoice("current")}
                 />
                 <Cpu className="retry-model-icon" size={19} aria-hidden="true" />
@@ -78,27 +107,40 @@ export function MessageActionDialog({
                   <small>
                     {labels[current.id]} · {current.model || t("Choose model")}
                   </small>
+                  {currentUnavailable && <small>{t(currentUnavailable)}</small>}
                 </span>
               </label>
-              {original && (
-                <label data-selected={choice === "original"}>
+              {distinctOriginal && (
+                <label data-selected={choice === "original"} data-disabled={Boolean(originalUnavailable)}>
                   <input
                     type="radio"
                     name="retry-model"
                     checked={choice === "original"}
+                    disabled={Boolean(originalUnavailable)}
                     onChange={() => setChoice("original")}
                   />
                   <Cpu className="retry-model-icon" size={19} aria-hidden="true" />
                   <span>
                     <strong>{t("Original model")}</strong>
                     <small>
-                      {labels[original.provider]} · {original.model}
+                      {labels[distinctOriginal.provider]} · {distinctOriginal.model}
                     </small>
+                    {originalUnavailable && <small>{t(originalUnavailable)}</small>}
                   </span>
                 </label>
               )}
+              {custom && (
+                <label data-selected={choice === "custom"} data-disabled={Boolean(unavailableReason(custom))}>
+                  <input type="radio" name="retry-model" checked={choice === "custom"} disabled={Boolean(unavailableReason(custom))} onChange={() => setChoice("custom")} />
+                  <Cpu className="retry-model-icon" size={19} aria-hidden="true" />
+                  <span><strong>{t("Selected model")}</strong><small>{labels[custom.provider]} · {custom.model}</small>{unavailableReason(custom) && <small>{t(unavailableReason(custom)!)}</small>}</span>
+                </label>
+              )}
             </fieldset>
-            {original && (
+            <div className="retry-model-selector">
+              <ModelSelector locale={locale} autoFocusSearch={autoFocusSearch} triggerLabel="Choose another model" provider={selected?.provider ?? current.id} selected={{ id: selected?.model ?? current.model }} groups={groups} onLoad={onLoad} onSelect={chooseModel} unavailableReason={(provider, option) => unavailableReason(snapshotFor(provider, option))} onSettings={onSettings} />
+            </div>
+            {distinctOriginal && (
               <p className="hint retry-note">
                 <Info size={16} aria-hidden="true" />
                 <span>
@@ -139,9 +181,8 @@ export function MessageActionDialog({
           <button
             className="primary"
             type="button"
-            onClick={() =>
-              onConfirm(choice === "original" ? original : undefined)
-            }
+            disabled={kind === "retry" && Boolean(disabledReason)}
+            onClick={() => { if (submitting.current) return; submitting.current = true; onConfirm(selected); }}
           >
             {t(
               kind === "retry"
