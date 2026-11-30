@@ -41,13 +41,13 @@ try {
 
   await input.fill("/js");
   await input.press("Enter");
+  await page.getByText("Local tools disabled.", { exact: true }).waitFor();
   assert.equal(
     await page
       .getByRole("button", { name: "Local tools" })
       .getAttribute("aria-pressed"),
     "false",
   );
-  await page.getByText("Local tools disabled.", { exact: true }).waitFor();
   await page.reload();
   assert.equal(
     await page.getByRole("button", { name: "Local tools" }).getAttribute("aria-pressed"),
@@ -55,6 +55,7 @@ try {
   );
   await input.fill("/js");
   await input.press("Enter");
+  await page.getByText("Local tools enabled. Results go to the selected provider.", { exact: true }).waitFor();
   assert.equal(
     await page
       .getByRole("button", { name: "Local tools" })
