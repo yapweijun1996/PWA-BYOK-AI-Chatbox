@@ -4,6 +4,7 @@ import { Check, ChevronDown, Sparkles, X } from "lucide-react";
 import { translate, translateNotice } from "../i18n";
 import type { Locale } from "../i18n";
 import { compactModelName } from "../model-options";
+import { filterModels } from "../model-search";
 import type { ModelOption } from "../model-options";
 import { labels } from "../types";
 import type { ProviderId } from "../types";
@@ -48,18 +49,14 @@ export function ModelSelector({
   const [query, setQuery] = useState("");
   const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState<ProviderId>();
+  const [limits, setLimits] = useState<Partial<Record<ProviderId, number>>>({});
   const name = selected ? compactModelName(selected) : t("Choose model");
-  const keyword = query.trim().toLowerCase();
-  const matches = groups.map((group) => ({
+  const keyword = query.trim();
+  const matches = [...groups].sort((a, b) => Number(b.provider === provider) - Number(a.provider === provider)).map((group) => ({
     ...group,
-    options: keyword
-      ? group.options.filter((option) =>
-          `${option.id} ${option.name || ""} ${labels[group.provider]}`
-            .toLowerCase()
-            .includes(keyword),
-        )
-      : group.options,
+    options: filterModels(group.provider, group.options, keyword),
   }));
+  const matchCount = matches.reduce((total, group) => total + group.options.length, 0);
   const load = async (id: ProviderId) => {
     if (loading) return;
     setLoading(id);
@@ -104,6 +101,7 @@ export function ModelSelector({
         onClick={() => {
           setQuery("");
           setNotice("");
+          setLimits({});
           dialog.current?.showModal();
           if (autoFocusSearch) search.current?.focus();
         }}
@@ -148,7 +146,7 @@ export function ModelSelector({
             aria-label={t("Search models")}
             placeholder={t("Search models")}
             value={query}
-            onChange={(event) => setQuery(event.target.value)}
+            onChange={(event) => { setQuery(event.target.value); setLimits({}); }}
             onKeyDown={(event) => {
               if (event.key === "Enter") event.preventDefault();
             }}
@@ -159,23 +157,23 @@ export function ModelSelector({
             </p>
           )}
           <div className="model-results">
-            {keyword && matches.every((group) => !group.options.length) && (
+            <p className="hint model-search-hint">{t("Search covers configured and loaded models. Load a provider to search its list.")}</p>
+            {keyword && <p className="hint model-match-count" role="status">{t(matchCount === 1 ? "{count} matching model" : "{count} matching models").replace("{count}", String(matchCount))}</p>}
+            {keyword && matchCount === 0 && (
               <p className="hint">
                 {t(
-                  "No matching models. Clear the search to load another catalog.",
+                  "No matching models in loaded lists. Change the search or load a provider.",
                 )}
               </p>
             )}
             {matches
-              .filter((group) => !keyword || group.options.length)
               .map((group) => (
                 <section
                   key={group.provider}
                   aria-label={labels[group.provider]}
                 >
                   <div className="model-group-heading">
-                    <h3>{labels[group.provider]}</h3>
-                    {!keyword && (
+                    <h3>{labels[group.provider]} <span className="model-count">{t(group.options.length === 1 ? "{count} model" : "{count} models").replace("{count}", String(group.options.length))}</span></h3>
                       <button
                         className="secondary"
                         type="button"
@@ -186,9 +184,8 @@ export function ModelSelector({
                           ? t("Loading models…")
                           : t("Load models")}
                       </button>
-                    )}
                   </div>
-                  {group.options.slice(0, 30).map((option) => {
+                  {group.options.slice(0, limits[group.provider] ?? 30).map((option) => {
                     const active =
                       group.provider === provider && option.id === selected?.id;
                     const unavailable = unavailableReason?.(group.provider, option);
@@ -224,11 +221,7 @@ export function ModelSelector({
                       </button>
                     );
                   })}
-                  {group.options.length > 30 && (
-                    <p className="hint">
-                      {t("Refine your search to see more models.")}
-                    </p>
-                  )}
+                  {group.options.length > (limits[group.provider] ?? 30) && <button type="button" className="secondary model-show-more" onClick={() => setLimits(current => ({ ...current, [group.provider]: (current[group.provider] ?? 30) + 30 }))}>{t("Show more models")}</button>}
                 </section>
               ))}
           </div>

@@ -17,6 +17,7 @@ try {
     requests.push(route.request().postDataJSON());
     if (requests.length === 2) { notifySecond(); await secondGate; }
     if (requests.length === 3) return route.fulfill({ status: 503, headers, body: "unavailable" });
+    if (requests.length >= 4) return route.fulfill({ status: 401, headers, body: "secret server details" });
     return route.fulfill({ headers: { ...headers, "Content-Type": "text/event-stream" }, body: `data: ${JSON.stringify({ choices: [{ delta: { content: `Answer ${requests.length}` }, finish_reason: "stop" }] })}\n\ndata: [DONE]\n\n` });
   });
   await page.goto(process.env.TEST_BASE_URL || "http://127.0.0.1:55167/");
@@ -62,12 +63,27 @@ try {
   await retry.getByRole("button", { name: "Retry reply", exact: true }).click();
   await page.getByText("Response failed", { exact: true }).waitFor();
   await page.getByText("Provider returned HTTP 503.", { exact: false }).waitFor();
+  await page.getByText("Wait a moment before retrying; the provider may be temporarily unavailable.").waitFor();
   await page.getByText("Saved locally", { exact: true }).last().waitFor();
-  await page.getByRole("button", { name: "Previous version" }).click();
+  await page.getByRole("button", { name: "View previous version" }).click();
   await page.getByText("Answer 2", { exact: true }).waitFor();
   await page.getByRole("button", { name: "Previous version" }).click();
   await page.getByText("Answer 1", { exact: true }).waitFor();
   await page.setViewportSize({ width: 1280, height: 800 });
+  await page.getByRole("button", { name: "Retry", exact: true }).click();
+  await retry.getByRole("button", { name: "Retry reply", exact: true }).click();
+  await page.getByText("Authentication failed (HTTP 401).", { exact: false }).waitFor();
+  assert.equal(await page.getByText("secret server details").count(), 0);
+  await page.getByText("Saved locally", { exact: true }).last().waitFor();
+  await page.getByRole("button", { name: "Open provider settings", exact: true }).click();
+  await page.getByRole("heading", { name: "LM Studio", exact: true }).waitFor();
+  await page.getByRole("button", { name: "Back to chat" }).click();
+  await page.getByRole("button", { name: "View previous version" }).click();
+  await page.getByText("Provider returned HTTP 503.", { exact: false }).waitFor();
+  await page.getByRole("button", { name: "View previous version" }).click();
+  await page.getByText("Answer 2", { exact: true }).waitFor();
+  await page.getByRole("button", { name: "Previous version" }).click();
+  await page.getByText("Answer 1", { exact: true }).waitFor();
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await page.getByRole("button", { name: "OpenAI", exact: true }).click();
   await page.getByRole("button", { name: "Set as default provider" }).click();
@@ -78,6 +94,10 @@ try {
   assert.equal(await current.isDisabled(), true);
   assert.equal(await original.isChecked(), true, "an available original is selected when the current model has no key");
   await retry.locator("fieldset").getByText("API key or provider connection is unavailable. Configure the provider to use this model.").waitFor();
-  await retry.getByRole("button", { name: "Cancel" }).click();
+  await retry.getByRole("button", { name: "Retry reply", exact: true }).click();
+  await page.getByText("Authentication failed (HTTP 401).", { exact: false }).waitFor();
+  await page.getByText("Saved locally", { exact: true }).last().waitFor();
+  await page.getByRole("button", { name: "Open provider settings", exact: true }).click();
+  await page.getByRole("heading", { name: "LM Studio", exact: true }).waitFor();
   console.log("PASS: retry model choices, credential availability, one-off model, loading, failure and history");
 } finally { await browser.close(); }

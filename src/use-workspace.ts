@@ -694,6 +694,7 @@ export function useWorkspace({
     stopReply,
     showingSettings,
     browseProvider,
+    openProvider,
     historyTarget,
     finishHistoryChoice,
     toggleConversationConfig,

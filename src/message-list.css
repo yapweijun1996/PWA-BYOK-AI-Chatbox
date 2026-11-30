@@ -94,6 +94,9 @@
   color: var(--color-danger);
   overflow-wrap: anywhere;
 }
+.response-recovery-guidance { color: var(--color-text); }
+.response-recovery-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.response-recovery-actions button { min-height: 44px; }
 
 @media (max-width: 767px) {
   .message-action { min-width: 44px; min-height: 44px; justify-content: center; }

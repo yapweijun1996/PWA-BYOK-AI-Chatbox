@@ -20,6 +20,7 @@ import { Reasoning } from "./Reasoning";
 import { RichMessage } from "./RichMessage";
 import { ToolExecutionCard } from "./ToolExecutionCard";
 import { ResponseInspector } from "./ResponseInspector";
+import { replyErrorRecovery } from "../reply-error-recovery";
 import { useVirtualMessages } from "../use-virtual-messages";
 import { virtualMessageSegments } from "../virtual-message-layout";
 import "../message-list.css";
@@ -49,6 +50,7 @@ type MessageWorkspace = Pick<
   | "processingFiles"
   | "retryLocalSave"
   | "editMessage"
+  | "openProvider"
 >;
 
 type RowActions = {
@@ -56,6 +58,7 @@ type RowActions = {
   onSwitchVersion: (id: string) => Promise<void>;
   retryLocalSave: MessageWorkspace["retryLocalSave"];
   editOrConfirm: (message: Message, anchor: HTMLElement) => void;
+  openProvider: MessageWorkspace["openProvider"];
 };
 
 type RowProps = {
@@ -109,6 +112,7 @@ const MessageRow = memo(function MessageRow({
     hasReplySave ||
     editing ||
     conflict;
+  const recovery = m.status === "error" ? replyErrorRecovery(m.error) : undefined;
   return (
     <article
       className={`message ${m.role}`}
@@ -191,6 +195,13 @@ const MessageRow = memo(function MessageRow({
           <div className="status-label response-error" role="status">
             <strong>{t("Response failed")}</strong>
             {m.error && <span>{translateNotice(locale, m.error)}</span>}
+            {recovery && <span className="response-recovery-guidance">{t(recovery.guidance)}</span>}
+          </div>
+        )}
+        {m.status === "error" && (previousVersion || (recovery?.providerSettings && m.request?.provider)) && (
+          <div className="response-recovery-actions">
+            {previousVersion && <button type="button" className="secondary" disabled={disabled} onClick={() => void actions.onSwitchVersion(previousVersion)}>{t("View previous version")}</button>}
+            {recovery?.providerSettings && m.request?.provider && <button type="button" className="secondary" disabled={disabled} onClick={() => actions.openProvider(m.request!.provider)}>{t("Open provider settings")}</button>}
           </div>
         )}
         {m.role === "assistant" && m.status && m.status !== "streaming" && (
@@ -372,12 +383,14 @@ export function MessageList({
     processingFiles,
     retryLocalSave,
     editMessage,
+    openProvider,
   } = workspace;
   const latest = useRef({
     onAction,
     onSwitchVersion,
     retryLocalSave,
     editMessage,
+    openProvider,
     chat,
   });
   useLayoutEffect(() => {
@@ -386,6 +399,7 @@ export function MessageList({
       onSwitchVersion,
       retryLocalSave,
       editMessage,
+      openProvider,
       chat,
     };
   });
@@ -394,6 +408,7 @@ export function MessageList({
       onAction: (value) => latest.current.onAction(value),
       onSwitchVersion: (id) => latest.current.onSwitchVersion(id),
       retryLocalSave: (message) => latest.current.retryLocalSave(message),
+      openProvider: (provider) => latest.current.openProvider(provider),
       editOrConfirm: (message, anchor) => {
         const current = latest.current;
         if (current.chat.draft.length || current.chat.draftAttachments?.length)

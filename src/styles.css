@@ -757,6 +757,10 @@ select:focus-visible {
 .model-results section + section {
   margin-top: var(--space-base);
 }
+.model-search-hint { margin: 0 0 var(--space-small); line-height: 1.4; }
+.model-match-count { margin: 0 0 var(--space-small); }
+.model-count { font-size: var(--font-caption); font-weight: normal; color: var(--color-muted); }
+.model-show-more { width: 100%; min-height: 44px; margin-top: var(--space-small); }
 .model-option {
   display: flex;
   align-items: center;
