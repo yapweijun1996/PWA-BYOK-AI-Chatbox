@@ -329,7 +329,7 @@ try {
   );
   await page.keyboard.press("Enter");
   await dialog.waitFor({ state: "hidden" });
-  await page.getByText("Archived secret", { exact: true }).waitFor();
+  await page.getByRole("region", { name: "Conversation" }).getByText("Archived secret", { exact: true }).waitFor();
   await page
     .locator(".sidebar")
     .getByRole("button", { name: "Source chat", exact: true })
