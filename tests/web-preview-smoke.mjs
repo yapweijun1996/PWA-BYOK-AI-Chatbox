@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { chromium } from "playwright-core";
 import { chromePath } from "./browser-launch.mjs";
+import { waitForSavedSettings } from "./browser-storage.mjs";
 
 const content = [
   '```html', '<!doctype html><html><body><h1 id="title">Hello</h1><input id="draft" value="initial"><script>document.querySelector("#title").textContent="Rendered HTML";console.log("HTML log");console.warn("HTML warning");console.error("HTML error");try{parent.document.body.dataset.compromised="yes"}catch(e){document.body.dataset.isolated="yes"}</script></body></html>', '```', '',
@@ -14,6 +15,25 @@ const content = [
   '```python', 'print("no preview")', '```',
 ].join('\n');
 const browser = await chromium.launch({ executablePath: chromePath(), headless: true, args: ["--no-sandbox"] });
+async function checkToolbar(panel, description) {
+  const layout = await panel.locator(".rich-preview-controls").evaluate(el => {
+    const bounds = el.getBoundingClientRect();
+    const items = [...el.querySelectorAll("button, select")].map(item => {
+      const rect = item.getBoundingClientRect();
+      return { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom, height: rect.height, scrollWidth: item.scrollWidth, clientWidth: item.clientWidth };
+    });
+    return { left: bounds.left, right: bounds.right, width: el.clientWidth, scrollWidth: el.scrollWidth, items };
+  });
+  assert.ok(layout.scrollWidth <= layout.width + 1, `${description}: toolbar overflows`);
+  for (const [index, item] of layout.items.entries()) {
+    assert.ok(item.left >= layout.left - 1 && item.right <= layout.right + 1, `${description}: control ${index} is clipped`);
+    assert.ok(item.height >= 44, `${description}: control ${index} is too short for touch`);
+    assert.ok(item.scrollWidth <= item.clientWidth + 1, `${description}: control ${index} text overflows`);
+    for (const other of layout.items.slice(index + 1)) {
+      assert.ok(item.right <= other.left + 1 || other.right <= item.left + 1 || item.bottom <= other.top + 1 || other.bottom <= item.top + 1, `${description}: controls overlap`);
+    }
+  }
+}
 try {
   const page = await browser.newPage({ locale: "en-US", viewport: { width: 390, height: 844 } });
   await page.addInitScript(() => {
@@ -59,6 +79,32 @@ try {
   assert.equal(await blocks.nth(7).getByRole("button", { name: "Preview", exact: true }).count(), 0);
   assert.equal(await reply.locator("iframe").count(), 0);
   for (let i = 0; i < 7; i++) await blocks.nth(i).getByRole("button", { name: "Preview", exact: true }).click();
+  for (const width of [320, 375, 414]) {
+    await page.setViewportSize({ width, height: 844 });
+    await checkToolbar(blocks.nth(0), `${width}px inline`);
+    await checkToolbar(blocks.nth(4), `${width}px JavaScript`);
+  }
+  await page.setViewportSize({ width: 320, height: 844 });
+  for (const language of ["ms", "zh-CN", "en"]) {
+    await page.locator(".topbar-more summary").click();
+    await page.locator(".topbar-more .topbar-menu-select select").first().selectOption(language);
+    await page.locator(`html[lang="${language}"]`).waitFor();
+    await waitForSavedSettings(page, { language });
+    await page.locator(".topbar-more").evaluate(el => { el.open = false; });
+    await checkToolbar(blocks.nth(0), `${language} inline`);
+    await blocks.nth(0).locator(".rich-preview-controls button").last().click();
+    const localDialog = page.locator("dialog.rich-preview-dialog");
+    await localDialog.waitFor();
+    await checkToolbar(localDialog, `${language} full screen`);
+    await localDialog.locator(".rich-preview-controls button").last().click();
+    await localDialog.waitFor({ state: "detached" });
+  }
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const narrowPanel = blocks.nth(0).locator(".rich-code-preview");
+  await narrowPanel.evaluate(el => { el.style.width = "300px"; el.style.boxSizing = "border-box"; });
+  await checkToolbar(blocks.nth(0), "narrow panel in desktop viewport");
+  await narrowPanel.evaluate(el => { el.style.removeProperty("width"); el.style.removeProperty("box-sizing"); });
+  await page.setViewportSize({ width: 390, height: 844 });
   const html = blocks.nth(0).frameLocator("iframe");
   await html.locator("#title").getByText("Hello", { exact: true }).waitFor();
   assert.equal(await blocks.nth(0).locator("iframe").getAttribute("sandbox"), "");
@@ -143,6 +189,7 @@ try {
     await blocks.nth(2).getByRole("button", { name: "Full screen" }).click();
     const dialog = page.getByRole("dialog", { name: "Code preview" });
     await dialog.waitFor();
+    if (viewport.width === 320) await checkToolbar(dialog, "320px full screen");
     const sourcePanel = dialog.locator(".rich-preview-source");
     await sourcePanel.getByText("Source code", { exact: true }).waitFor();
     assert.match(await sourcePanel.locator("pre").innerText(), /<svg/);
