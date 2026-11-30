@@ -69,6 +69,7 @@ try {
     "tests/anthropic-browser-smoke.mjs",
     "tests/retry-model-smoke.mjs",
     "tests/model-search-smoke.mjs",
+    "tests/model-accessibility-smoke.mjs",
     "tests/branching-smoke.mjs",
     "tests/branch-isolation-smoke.mjs",
     "tests/search-branches-smoke.mjs",

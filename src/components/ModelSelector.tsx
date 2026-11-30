@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
 import { Check, ChevronDown, Sparkles, X } from "lucide-react";
 import { translate, translateNotice } from "../i18n";
@@ -44,12 +44,20 @@ export function ModelSelector({
   const dialog = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const search = useRef<HTMLInputElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const restoreFocus = useRef(true);
+  const loadingRef = useRef(false);
+  const generation = useRef(0);
+  const pendingMore = useRef<{ provider: ProviderId; offset: number } | undefined>(undefined);
   const headingId = useId();
   const id = useId();
+  const searchHelpId = useId();
+  const keyboardHelpId = useId();
   const [query, setQuery] = useState("");
   const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState<ProviderId>();
   const [limits, setLimits] = useState<Partial<Record<ProviderId, number>>>({});
+  const [announcement, setAnnouncement] = useState("");
   const name = selected ? compactModelName(selected) : t("Choose model");
   const keyword = query.trim();
   const matches = [...groups].sort((a, b) => Number(b.provider === provider) - Number(a.provider === provider)).map((group) => ({
@@ -57,19 +65,45 @@ export function ModelSelector({
     options: filterModels(group.provider, group.options, keyword),
   }));
   const matchCount = matches.reduce((total, group) => total + group.options.length, 0);
+  const resultAnnouncement = keyword ? t(matchCount === 1 ? "{count} matching model" : "{count} matching models").replace("{count}", String(matchCount)) : "";
+  useLayoutEffect(() => {
+    const pending = pendingMore.current;
+    if (!pending || !dialog.current?.open) return;
+    const group = Array.from(dialog.current.querySelectorAll<HTMLElement>(".model-results section"))
+      .find((element) => element.dataset.provider === pending.provider);
+    group?.querySelectorAll<HTMLButtonElement>(".model-option")[pending.offset]?.focus();
+    pendingMore.current = undefined;
+  }, [limits]);
+  const moveModelFocus = (direction: 1 | -1, current?: HTMLElement) => {
+    const buttons = Array.from(dialog.current?.querySelectorAll<HTMLButtonElement>(".model-option") ?? []);
+    if (!buttons.length) return;
+    const index = current ? buttons.indexOf(current as HTMLButtonElement) : -1;
+    const next = index < 0 ? (direction === 1 ? 0 : buttons.length - 1) : index + direction;
+    buttons[next]?.focus();
+  };
   const load = async (id: ProviderId) => {
-    if (loading) return;
+    if (loadingRef.current) return;
+    loadingRef.current = true;
+    const requestGeneration = generation.current;
     setLoading(id);
     setNotice("");
+    setAnnouncement(t("Loading models for {provider}.").replace("{provider}", labels[id]));
     try {
       const options = await onLoad(id);
-      if (!options.length)
+      if (requestGeneration !== generation.current) return;
+      if (!options.length) {
         setNotice("No models were listed. Enter the model ID in Providers.");
+        setAnnouncement(t("No models were listed. Enter the model ID in Providers."));
+      } else {
+        setAnnouncement(t(options.length === 1 ? "Loaded one model for {provider}." : "Loaded {count} models for {provider}.").replace("{count}", String(options.length)).replace("{provider}", labels[id]));
+      }
     } catch (error) {
-      setNotice(
-        error instanceof Error ? error.message : "Something went wrong.",
-      );
+      if (requestGeneration !== generation.current) return;
+      const message = error instanceof Error ? error.message : "Something went wrong.";
+      setNotice(message);
+      setAnnouncement(translateNotice(locale, message));
     } finally {
+      loadingRef.current = false;
       setLoading(undefined);
     }
   };
@@ -85,12 +119,12 @@ export function ModelSelector({
           if (triggerRef) triggerRef.current = element;
         }}
         title={
-          triggerLabel ? t(triggerLabel) : topbarStatus
+          triggerLabel ? `${t(triggerLabel)} · ${labels[provider]} · ${name}` : topbarStatus
             ? `${labels[provider]} · ${modelId || name} · ${t(topbarStatus)}`
             : selected?.id || name
         }
         aria-label={
-          triggerLabel ? t(triggerLabel) : topbarStatus
+          triggerLabel ? `${t(triggerLabel)} · ${labels[provider]} · ${name}` : topbarStatus
             ? `${t("Choose model in topbar")} · ${labels[provider]} · ${name} · ${t(topbarStatus)}`
             : selected
               ? `${t("Choose model")} · ${name}`
@@ -102,8 +136,12 @@ export function ModelSelector({
           setQuery("");
           setNotice("");
           setLimits({});
+          setAnnouncement("");
+          generation.current++;
+          restoreFocus.current = true;
           dialog.current?.showModal();
           if (autoFocusSearch) search.current?.focus();
+          else heading.current?.focus();
         }}
       >
         {topbarStatus && <Sparkles size={18} aria-hidden="true" />}
@@ -122,14 +160,15 @@ export function ModelSelector({
         id={id}
         ref={dialog}
         aria-labelledby={headingId}
-        onClose={() => trigger.current?.focus()}
+        onCancel={(event) => event.stopPropagation()}
+        onClose={() => { if (dialog.current?.open) return; generation.current++; if (restoreFocus.current && trigger.current?.isConnected) trigger.current.focus(); }}
         onClick={(event) => {
           if (event.target === event.currentTarget) dialog.current?.close();
         }}
       >
         <div className="model-dialog-content">
           <div className="model-dialog-heading">
-            <h2 id={headingId}>{t("Choose model")}</h2>
+            <h2 id={headingId} ref={heading} tabIndex={-1}>{t("Choose model")}</h2>
             <button
               className="icon"
               type="button"
@@ -139,26 +178,32 @@ export function ModelSelector({
               <X size={19} aria-hidden="true" />
             </button>
           </div>
-          <input
+          <div className="model-search-block"><input
             className="model-search"
             ref={search}
             type="search"
             aria-label={t("Search models")}
+            aria-describedby={`${searchHelpId} ${keyboardHelpId}`}
             placeholder={t("Search models")}
             value={query}
             onChange={(event) => { setQuery(event.target.value); setLimits({}); }}
             onKeyDown={(event) => {
-              if (event.key === "Enter") event.preventDefault();
+              if (event.key === "Enter" && !event.nativeEvent.isComposing) event.preventDefault();
+              if (event.key === "ArrowDown" && !event.nativeEvent.isComposing && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) { event.preventDefault(); moveModelFocus(1); }
+              if (event.key === "Escape" && query && !event.nativeEvent.isComposing) { event.preventDefault(); event.stopPropagation(); setQuery(""); setLimits({}); }
             }}
           />
+          <p id={keyboardHelpId} className={autoFocusSearch ? "model-keyboard-hint" : "visually-hidden"}>{t("Press Down Arrow to focus the first model. Use Up and Down to move between models; use Tab for provider actions and Show more models.")}</p></div>
+          <p className="visually-hidden" role="status" aria-atomic="true">{resultAnnouncement}</p>
+          <p className="visually-hidden" role="status" aria-atomic="true">{announcement}</p>
           {notice && (
-            <p className="hint" role="status">
+            <p className="hint model-load-notice">
               {translateNotice(locale, notice)}
             </p>
           )}
           <div className="model-results">
-            <p className="hint model-search-hint">{t("Search covers configured and loaded models. Load a provider to search its list.")}</p>
-            {keyword && <p className="hint model-match-count" role="status">{t(matchCount === 1 ? "{count} matching model" : "{count} matching models").replace("{count}", String(matchCount))}</p>}
+            <p id={searchHelpId} className="hint model-search-hint">{t("Search covers configured and loaded models. Load a provider to search its list.")}</p>
+            {keyword && <p className="hint model-match-count" aria-hidden="true">{resultAnnouncement}</p>}
             {keyword && matchCount === 0 && (
               <p className="hint">
                 {t(
@@ -171,13 +216,16 @@ export function ModelSelector({
                 <section
                   key={group.provider}
                   aria-label={labels[group.provider]}
+                  aria-busy={loading === group.provider || undefined}
+                  data-provider={group.provider}
                 >
                   <div className="model-group-heading">
                     <h3>{labels[group.provider]} <span className="model-count">{t(group.options.length === 1 ? "{count} model" : "{count} models").replace("{count}", String(group.options.length))}</span></h3>
                       <button
                         className="secondary"
                         type="button"
-                        disabled={Boolean(loading)}
+                        aria-disabled={Boolean(loading)}
+                        aria-label={`${t(loading === group.provider ? "Loading models…" : "Load models")} · ${labels[group.provider]}`}
                         onClick={() => void load(group.provider)}
                       >
                         {loading === group.provider
@@ -185,29 +233,42 @@ export function ModelSelector({
                           : t("Load models")}
                       </button>
                   </div>
-                  {group.options.slice(0, limits[group.provider] ?? 30).map((option) => {
+                  {group.options.slice(0, limits[group.provider] ?? 30).map((option, index) => {
                     const active =
                       group.provider === provider && option.id === selected?.id;
                     const unavailable = unavailableReason?.(group.provider, option);
+                    const optionName = compactModelName(option);
+                    const reasonId = `${id}-${group.provider}-${index}-reason`;
+                    const capabilitiesId = `${id}-${group.provider}-${index}-capabilities`;
+                    const capabilities = option.vision || option.reasoning;
                     return (
                       <button
                         className="model-option"
                         type="button"
                         key={option.id}
-                        aria-pressed={active}
-                        disabled={Boolean(unavailable)}
+                        aria-current={active ? "true" : undefined}
+                        aria-disabled={Boolean(unavailable)}
+                        aria-label={`${optionName}${optionName === option.id ? "" : ` · ${option.id}`} · ${labels[group.provider]}`}
+                        aria-describedby={[unavailable && reasonId, capabilities && capabilitiesId].filter(Boolean).join(" ") || undefined}
                         title={unavailable ? t(unavailable) : undefined}
                         onClick={() => {
+                          if (unavailable) return;
                           onSelect(group.provider, option);
                           dialog.current?.close();
                         }}
+                        onKeyDown={(event) => {
+                          if ((event.key === "ArrowDown" || event.key === "ArrowUp") && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.nativeEvent.isComposing) {
+                            event.preventDefault();
+                            moveModelFocus(event.key === "ArrowDown" ? 1 : -1, event.currentTarget);
+                          }
+                        }}
                       >
                         <span>
-                          <strong>{compactModelName(option)}</strong>
+                          <strong>{optionName}</strong>
                           <code>{option.id}</code>
-                          {unavailable && <small>{t(unavailable)}</small>}
+                          {unavailable && <small id={reasonId}>{t(unavailable)}</small>}
                           {(option.vision || option.reasoning) && (
-                            <small className="model-capabilities">
+                            <small id={capabilitiesId} className="model-capabilities">
                               {[
                                 option.vision && t("Image input"),
                                 option.reasoning && t("Reasoning"),
@@ -221,7 +282,7 @@ export function ModelSelector({
                       </button>
                     );
                   })}
-                  {group.options.length > (limits[group.provider] ?? 30) && <button type="button" className="secondary model-show-more" onClick={() => setLimits(current => ({ ...current, [group.provider]: (current[group.provider] ?? 30) + 30 }))}>{t("Show more models")}</button>}
+                  {group.options.length > (limits[group.provider] ?? 30) && <button type="button" className="secondary model-show-more" aria-label={`${t("Show more models")} · ${labels[group.provider]}`} onClick={() => { const offset = limits[group.provider] ?? 30; pendingMore.current = { provider: group.provider, offset }; setLimits(current => ({ ...current, [group.provider]: offset + 30 })); setAnnouncement(t("Showing {shown} of {total} models for {provider}.").replace("{shown}", String(Math.min(offset + 30, group.options.length))).replace("{total}", String(group.options.length)).replace("{provider}", labels[group.provider])); }}>{t("Show more models")}</button>}
                 </section>
               ))}
           </div>
@@ -229,6 +290,7 @@ export function ModelSelector({
             className="secondary model-settings"
             type="button"
             onClick={() => {
+              restoreFocus.current = false;
               dialog.current?.close();
               onSettings();
             }}

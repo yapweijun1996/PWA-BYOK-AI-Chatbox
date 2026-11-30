@@ -716,10 +716,10 @@ select:focus-visible {
   padding: var(--space-base);
   max-height: inherit;
 }
-.model-dialog-content > [role="status"] {
+.model-dialog-content > .model-load-notice {
   margin: 0;
 }
-.model-dialog-content:has(> [role="status"]) {
+.model-dialog-content:has(> .model-load-notice) {
   grid-template-rows: auto auto auto minmax(0, 1fr) auto;
 }
 .model-dialog-heading,
@@ -734,6 +734,7 @@ select:focus-visible {
   margin: 0;
   font-size: var(--font-body);
 }
+.model-dialog-heading h2:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
 .model-dialog-heading button,
 .model-group-heading button {
   flex: none;
@@ -749,6 +750,8 @@ select:focus-visible {
   background: var(--color-surface);
   color: var(--color-text);
 }
+.model-search-block { display: grid; gap: 6px; min-width: 0; }
+.model-keyboard-hint { margin: 0; color: var(--color-muted); font-size: var(--font-caption); line-height: 1.4; }
 .model-results {
   min-height: 0;
   overflow-y: auto;
@@ -777,9 +780,11 @@ select:focus-visible {
   border-radius: var(--radius-small);
 }
 .model-option:hover,
-.model-option[aria-pressed="true"] {
+.model-option[aria-current="true"] {
   background: var(--color-soft);
 }
+.model-option[aria-disabled="true"], .model-group-heading button[aria-disabled="true"] { cursor: not-allowed; }
+.model-option[aria-disabled="true"] { color: var(--color-muted); background: var(--color-bg); border-style: dashed; }
 .model-option span {
   display: grid;
   min-width: 0;
