@@ -291,10 +291,11 @@
 .rich-preview-notice > p { flex: 1 1 260px; }
 .rich-preview-notice .rich-code-preview-note { margin: 0; }
 .rich-preview-viewport { overflow: auto; max-width: 100%; min-width: 0; border-radius: var(--radius-small); background: var(--color-bg); }
-.rich-preview-paused { box-sizing: border-box; display: grid; place-items: center; text-align: center; width: 100%; min-height: 240px; height: 320px; margin-inline: auto; padding: 16px; color: var(--color-muted); border: 1px solid var(--color-border); border-radius: var(--radius-small); }
-.rich-preview-paused[data-size="mobile"] { width: 375px; }
-.rich-preview-paused[data-size="tablet"] { width: 768px; }
-.rich-preview-paused[data-size="desktop"] { width: 1280px; }
+.rich-preview-paused { box-sizing: border-box; display: grid; place-items: center; width: 100%; min-height: 240px; height: 320px; padding: 20px; border: 1px solid var(--color-border); border-radius: var(--radius-small); background: var(--color-surface); }
+.rich-preview-paused-content { display: flex; flex-direction: column; align-items: center; gap: 12px; max-width: 320px; text-align: center; }
+.rich-preview-paused-icon { display: grid; place-items: center; width: 44px; height: 44px; border-radius: var(--radius-medium); color: var(--color-accent); background: var(--color-soft); }
+.rich-preview-paused-content p { margin: 0; color: var(--color-text); line-height: 1.5; overflow-wrap: anywhere; }
+.rich-preview-resume { display: inline-flex; justify-content: center; align-items: center; gap: 8px; min-height: 44px; max-width: 100%; padding: 8px 14px; border: 1px solid var(--color-border); border-radius: var(--radius-small); background: var(--color-bg); white-space: normal; }
 .rich-code-preview iframe { box-sizing: border-box; display: block; width: 100%; min-height: 240px; height: 320px; margin-inline: auto; border: 1px solid var(--color-border); border-radius: var(--radius-small); background: #fff; }
 .rich-code-preview iframe[data-size="mobile"] { width: 375px; }
 .rich-code-preview iframe[data-size="tablet"] { width: 768px; }

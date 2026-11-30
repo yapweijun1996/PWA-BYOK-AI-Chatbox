@@ -5,7 +5,7 @@ import { previewDocument } from "../web-preview";
 import { PreviewConsole } from "./PreviewConsole";
 import type { ConsoleEntry } from "../js-tool-runtime";
 import type { CSSProperties, ReactNode } from "react";
-import { Download, Maximize2, Minimize2, PanelLeft } from "lucide-react";
+import { CirclePause, Download, Maximize2, Minimize2, PanelLeft, Pause, Play } from "lucide-react";
 import { downloadPreview, javascriptPreviewReport } from "../preview-export";
 import { pauseStaticPreviewEvent } from "../preview-resources";
 import { subscribePreviewMessages } from "../preview-console-router";
@@ -27,6 +27,10 @@ export function WebPreview({ source, language, locale, highlightedCode }: { sour
   const workspace = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLElement>(null);
   const sourceId = useId();
+  const pauseNoteId = useId();
+  const pauseButton = useRef<HTMLButtonElement>(null);
+  const resumeButton = useRef<HTMLButtonElement>(null);
+  const restorePauseFocus = useRef(false);
   const frame = useRef<HTMLIFrameElement>(null);
   const received = useRef(0);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -69,6 +73,12 @@ export function WebPreview({ source, language, locale, highlightedCode }: { sour
   }, [javascript, interactive, paused, fullscreen]);
   useLayoutEffect(() => { if (fullscreen && dialog.current && !dialog.current.open) dialog.current.showModal(); }, [fullscreen]);
   useLayoutEffect(() => { if (!fullscreen && restoreFocus.current) { fullscreenButton.current?.focus(); restoreFocus.current = false; } }, [fullscreen]);
+  useLayoutEffect(() => {
+    if (!restorePauseFocus.current) return;
+    (paused ? resumeButton.current : pauseButton.current)?.focus();
+    restorePauseFocus.current = false;
+  }, [paused]);
+  const togglePaused = () => { restorePauseFocus.current = true; setPaused((value) => !value); };
   const resetConsole = () => { setEntries([]); setTruncated(false); };
   const clearConsole = () => { setEntries([]); if (!interactive) setTruncated(false); };
   const resize = (next: boolean) => { if (!next) restoreFocus.current = true; if (!javascript) { received.current = 0; resetConsole(); } setFullscreen(next); };
@@ -108,7 +118,7 @@ export function WebPreview({ source, language, locale, highlightedCode }: { sour
       </label>}
       <button type="button" className="rich-code-copy" disabled={javascript && !result} onClick={download}><Download size={15} aria-hidden="true" />{translate(locale, javascript ? "Download result" : "Download static preview")}</button>
       {fullscreen && <button type="button" className="rich-code-copy" aria-pressed={showCode} onClick={() => setShowCode((value) => !value)}><PanelLeft size={15} aria-hidden="true" />{translate(locale, showCode ? "Hide code" : "Show code")}</button>}
-      {!javascript && !interactive && <button type="button" className="rich-code-copy" onClick={() => setPaused((value) => !value)}>{translate(locale, paused ? "Resume static preview" : "Pause static preview")}</button>}
+      {!javascript && !interactive && !paused && <button ref={pauseButton} type="button" className="rich-code-copy" aria-describedby={pauseNoteId} onClick={togglePaused}><Pause size={15} aria-hidden="true" />{translate(locale, "Pause static preview")}</button>}
       <button ref={fullscreenButton} autoFocus={fullscreen} type="button" className="rich-code-copy" onClick={() => fullscreen ? dialog.current?.close() : resize(true)}>{fullscreen ? <Minimize2 size={15} aria-hidden="true" /> : <Maximize2 size={15} aria-hidden="true" />}{translate(locale, fullscreen ? "Exit full screen" : "Full screen")}</button>
       </div>
     </div>
@@ -135,14 +145,20 @@ export function WebPreview({ source, language, locale, highlightedCode }: { sour
       <div className="rich-preview-notice">
       <div>
       <p className="rich-code-preview-note">{translate(locale, "Static preview disables scripts and removes external links. Browser resource policies still apply.")}</p>
-      {!interactive && <p className="rich-code-preview-note">{translate(locale, "Pausing resets temporary changes, inputs and scroll position.")}</p>}
+      {!interactive && <p id={pauseNoteId} className="rich-code-preview-note">{translate(locale, "Pausing resets temporary changes, inputs and scroll position.")}</p>}
       <p className="rich-code-preview-note">{translate(locale, "Interactive preview can navigate to external sites and may not stop if scripts hang. Only run trusted code.")}</p>
       {interactive && <p className="rich-code-preview-note">{translate(locale, "The download contains the original static preview; interactive changes and scripts are not included.")}</p>}
       {interactive && <p className="rich-code-preview-note">{translate(locale, "Full screen restarts the preview.")}</p>}
       </div>
       <button type="button" className="rich-code-copy" aria-pressed={interactive} disabled={paused} onClick={() => { received.current = 0; resetConsole(); setInteractive((value) => !value); }}>{translate(locale, interactive ? "Stop interactive preview" : "Enable interactive preview")}</button>
       </div>
-      <div className="rich-preview-viewport">{paused ? <div className="rich-preview-paused" data-size={size} role="status">{translate(locale, "Static preview paused. Resume to view it again.")}</div> : <iframe ref={frame} data-size={size} title={translate(locale, "Code preview")} sandbox={interactive ? "allow-scripts" : ""} referrerPolicy="no-referrer" srcDoc={documentSource} />}</div>
+      <div className="rich-preview-viewport">{paused ? <div className="rich-preview-paused">
+        <div className="rich-preview-paused-content">
+          <span className="rich-preview-paused-icon" aria-hidden="true"><CirclePause size={22} /></span>
+          <p role="status">{translate(locale, "Static preview paused. Resume to view it again.")}</p>
+          <button ref={resumeButton} type="button" className="rich-code-copy rich-preview-resume" onClick={togglePaused}><Play size={15} aria-hidden="true" />{translate(locale, "Resume static preview")}</button>
+        </div>
+      </div> : <iframe ref={frame} data-size={size} title={translate(locale, "Code preview")} sandbox={interactive ? "allow-scripts" : ""} referrerPolicy="no-referrer" srcDoc={documentSource} />}</div>
       {interactive && <PreviewConsole entries={entries} truncated={truncated} onClear={clearConsole} locale={locale} />}
     </>}
     </div>
