@@ -382,6 +382,10 @@ export function ModelSelector({
           ? "Access denied. Check this provider’s account permissions."
           : raw.startsWith("Rate limit or quota exceeded (HTTP 429).")
             ? "Rate limit or quota exceeded. Wait or check this provider’s account."
+            : raw === "The provider reports insufficient quota or credits. Check billing and usage limits before retrying." || raw === "Payment or credit limit reached (HTTP 402). Check the provider account and key limits."
+              ? "Check the provider account's credits and quota before retrying."
+              : raw === "Provider returned HTTP 529." || raw === "The provider reports it is overloaded. Wait before retrying."
+                ? "The provider may be overloaded. Wait a moment before retrying."
             : "Could not load models. Check the connection and provider settings.";
       setFeedback((current) => ({
         ...current,

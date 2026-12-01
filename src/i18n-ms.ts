@@ -1,6 +1,18 @@
 import { msExtra } from "./i18n-ms-extra";
 // Browser-local Malay translations. Unknown entries fall back to the English source.
 export const ms: Record<string, string> = {
+  "The provider could not find or grant access to this model. Check the model ID and account permissions.": "Penyedia tidak dapat mencari atau memberikan akses kepada model ini. Semak ID model dan kebenaran akaun.",
+  "The provider reports it is overloaded. Wait before retrying.": "Penyedia melaporkan beban berlebihan. Tunggu sebelum mencuba semula.",
+  "The provider reports insufficient quota or credits. Check billing and usage limits before retrying.": "Penyedia melaporkan kuota atau kredit tidak mencukupi. Semak bil dan had penggunaan sebelum mencuba semula.",
+  "The provider rejected a request setting for this model. Check the model and its supported settings.": "Penyedia menolak tetapan permintaan untuk model ini. Semak model dan tetapan yang disokong.",
+  "Choose Model default or a supported reasoning effort in the composer or provider settings.": "Pilih lalai model atau tahap penaakulan yang disokong dalam penyunting atau tetapan penyedia.",
+  "Partial response preserved.": "Sebahagian respons dikekalkan.",
+  "Choose model for retry": "Pilih model untuk cuba semula",
+  "Review the error before retrying.": "Semak ralat sebelum mencuba semula.",
+  "Break the task into smaller steps, or turn off local tools before retrying.": "Bahagikan tugas kepada langkah yang lebih kecil, atau matikan alat setempat sebelum mencuba semula.",
+  "The model requested more tools after the reply limit. No further code was run.": "Model meminta lebih banyak alat selepas had respons; tiada kod lanjut dijalankan.",
+  "Try again or choose a different model if the problem persists.": "Cuba lagi atau pilih model lain jika masalah berterusan.",
+  "The provider blocked the request due to its content policy.": "Penyedia menyekat permintaan berdasarkan dasar kandungannya.",
   "Available levels are based on provider documentation.": "Tahap yang tersedia berdasarkan dokumentasi penyedia.",
   "Supported levels are not verified for this model.": "Tahap yang disokong belum disahkan untuk model ini.",
   "Known restrictions are based on provider documentation; other levels are not verified.": "Sekatan yang diketahui berdasarkan dokumentasi penyedia; tahap lain belum disahkan.",

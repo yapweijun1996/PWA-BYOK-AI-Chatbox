@@ -196,12 +196,14 @@ const MessageRow = memo(function MessageRow({
             <strong>{t("Response failed")}</strong>
             {m.error && <span>{translateNotice(locale, m.error)}</span>}
             {recovery && <span className="response-recovery-guidance">{t(recovery.guidance)}</span>}
+            {m.content.trim() && <span>{t("Partial response preserved.")}</span>}
           </div>
         )}
-        {m.status === "error" && (previousVersion || (recovery?.providerSettings && m.request?.provider)) && (
+        {m.status === "error" && (previousVersion || (m.role === "assistant" && recovery?.chooseModel) || (recovery?.providerSettings && m.request?.provider)) && (
           <div className="response-recovery-actions">
             {previousVersion && <button type="button" className="secondary" disabled={disabled} onClick={() => void actions.onSwitchVersion(previousVersion)}>{t("View previous version")}</button>}
             {recovery?.providerSettings && m.request?.provider && <button type="button" className="secondary" disabled={disabled} onClick={() => actions.openProvider(m.request!.provider)}>{t("Open provider settings")}</button>}
+            {m.role === "assistant" && recovery?.chooseModel && <button type="button" className="secondary" disabled={disabled} onClick={(event) => actions.onAction({ kind: "retry", message: m, chatId, anchor: event.currentTarget })}>{t("Choose model for retry")}</button>}
           </div>
         )}
         {m.role === "assistant" && m.status && m.status !== "streaming" && (

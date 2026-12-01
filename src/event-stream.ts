@@ -18,7 +18,15 @@ export async function parseEventStream(
   };
   try {
     while (true) {
-      const { value, done } = await reader.read();
+      let result: ReadableStreamReadResult<Uint8Array>;
+      try {
+        result = await reader.read();
+      } catch (error) {
+        if (error instanceof DOMException && error.name === "AbortError")
+          throw new DOMException("The request was aborted.", "AbortError");
+        throw new Error("The response was interrupted before completion. Partial output was retained.");
+      }
+      const { value, done } = result;
       // Events in one read have the same observable arrival time.
       if (!done) receivedAt = performance.now();
       buffer += decoder.decode(value, { stream: !done });

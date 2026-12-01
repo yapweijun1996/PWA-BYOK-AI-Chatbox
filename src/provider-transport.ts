@@ -1,4 +1,5 @@
 import { responsesHttpHint } from "./responses-errors";
+import { providerErrorHint, readProviderError } from "./provider-error-hints";
 import { providerBaseUrl } from "./provider-config";
 import type { ProviderConfig } from "./types";
 
@@ -49,7 +50,11 @@ export async function request(
     throw new Error(`Connection failed. ${networkHint(config)}`);
   }
   if (!response.ok) {
-    const hint = config.id === "openai" && path === "/responses" ? await responsesHttpHint(response) : undefined;
+    const hint = config.id === "openai" && path === "/responses"
+      ? await responsesHttpHint(response, init.signal)
+      : /json/i.test(response.headers.get("content-type") ?? "")
+        ? providerErrorHint(config.id, await readProviderError(response, init.signal), response.status)
+        : undefined;
     init.signal?.throwIfAborted();
     if (hint) throw new Error(hint);
     const message =

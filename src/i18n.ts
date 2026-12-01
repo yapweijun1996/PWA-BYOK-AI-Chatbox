@@ -12,6 +12,18 @@ export function resolveLanguage(
     : preference;
 }
 export const zh: Record<string, string> = {
+  "The provider could not find or grant access to this model. Check the model ID and account permissions.": "服务商未找到该模型或无法授予访问权限，请检查模型 ID 和账户权限。",
+  "The provider reports it is overloaded. Wait before retrying.": "服务商报告负载过高，请稍后重试。",
+  "The provider reports insufficient quota or credits. Check billing and usage limits before retrying.": "服务商报告配额或余额不足，请检查账单和使用限额后再重试。",
+  "The provider rejected a request setting for this model. Check the model and its supported settings.": "服务商拒绝了此模型的某项请求设置，请检查模型及其支持的设置。",
+  "Choose Model default or a supported reasoning effort in the composer or provider settings.": "请在输入框或服务商设置中选择模型默认值或受支持的推理强度。",
+  "Partial response preserved.": "已保留部分回复。",
+  "Choose model for retry": "选择重试模型",
+  "Review the error before retrying.": "请检查错误后重试。",
+  "Break the task into smaller steps, or turn off local tools before retrying.": "请将任务拆分成较小步骤，或关闭本地工具后重试。",
+  "The model requested more tools after the reply limit. No further code was run.": "模型在达到回复工具调用上限后继续请求工具，未再运行代码。",
+  "Try again or choose a different model if the problem persists.": "请重试；如果问题仍然存在，请选择其他模型。",
+  "The provider blocked the request due to its content policy.": "服务商根据其内容政策拦截了请求。",
   "Available levels are based on provider documentation.": "可选强度依据服务商文档。",
   "Supported levels are not verified for this model.": "尚未验证此模型支持的强度。",
   "Known restrictions are based on provider documentation; other levels are not verified.": "已知限制依据服务商文档；其他强度尚未验证。",

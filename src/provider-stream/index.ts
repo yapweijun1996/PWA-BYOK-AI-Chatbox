@@ -7,6 +7,7 @@ import type { ProviderId } from "../types";
 import { createAnthropicDecoder } from "./anthropic";
 import { createGeminiDecoder } from "./gemini";
 import { createOpenAICompatibleDecoder } from "./openai-compatible";
+import { providerErrorHint } from "../provider-error-hints";
 import type { StreamContext, StreamDecoder, StreamChunk } from "./types";
 
 export type ProviderStreamOptions = {
@@ -53,7 +54,12 @@ export async function consumeProviderStream({ provider, stream, signal, onText, 
       }
       const sample = normalizeResponseSample(provider, chunk);
       onSample?.(sample, receivedAt);
-      if (chunk.error) throw new Error("The provider reported an error while generating.");
+      if (chunk.error || chunk.type === "error")
+        throw new Error(providerErrorHint(provider, chunk) ?? "The provider reported an error while generating. Partial output was retained.");
+      if (provider === "gemini" && ["SAFETY", "BLOCKLIST", "PROHIBITED_CONTENT", "SPII"].includes(chunk.promptFeedback?.blockReason)) {
+        finishError = "The provider blocked the request due to its content policy.";
+        finished = true;
+      }
       if (decoder.push(chunk)) finished = true;
       const finishReason = sample.finishReason;
       // Usage can follow the terminating choice, including on truncation.
