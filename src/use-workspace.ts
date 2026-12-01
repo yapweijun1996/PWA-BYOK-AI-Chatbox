@@ -62,6 +62,8 @@ import {
   credentialFor,
 } from "./credential-destination";
 import { defaultSettings, id, providerIds } from "./types";
+import { unsupportedModelEffort } from "./reasoning-effort";
+import { requiresLunaToolCompatibility } from "./provider-request";
 import type {
   Attachment,
   Conversation,
@@ -344,7 +346,8 @@ export function useWorkspace({
   const localSaveNotice = replySave?.status === "failed"
     ? "Save the reply locally before sending again."
     : replySave ? "Saving reply locally…" : undefined;
-  const composerBlocked = (state.conflicts.has(active) && "Save a separate copy before sending from this tab.") || localSaveNotice || sendBlocked || (hasDraft && !isConfigured ? setupNotice : undefined);
+  const invalidEffort = unsupportedModelEffort(effective.config.id, effective.config.model, effective.config.reasoningEffort) && !(javascriptEnabled && requiresLunaToolCompatibility(effective.config));
+  const composerBlocked = (state.conflicts.has(active) && "Save a separate copy before sending from this tab.") || localSaveNotice || sendBlocked || (invalidEffort ? "Selected reasoning effort is not supported by this model. Choose a supported level or Model default." : undefined) || (hasDraft && !isConfigured ? setupNotice : undefined);
   const editDraft = (draft: string) => {
     if (!chat || phase === "saving" || session.get().navigating) return;
     const chatId = chat.id;

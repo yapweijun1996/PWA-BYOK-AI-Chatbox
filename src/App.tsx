@@ -1,6 +1,7 @@
 import type { ProviderId } from "./types";
 import { moveFavorite, removeFavoriteModels, restoreFavoriteModels, type FrequentModelSort, type ModelReference } from "./model-preferences";
-import { effortFor, effortOptions } from "./reasoning-effort";
+import { effortFor, effortSupportMessage, unsupportedModelEffort } from "./reasoning-effort";
+import { ReasoningEffortOptions } from "./components/ReasoningEffortOptions";
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   Sparkles,
@@ -46,6 +47,7 @@ function App({
 }) {
   const workspace = useWorkspace({ initial, onInitialCommit });
   const toolsHelpId = useId();
+  const effortHelpId = useId();
   const [messageAction, setMessageAction] = useState<MessageAction>();
   const retryInProgress = useRef(false);
   const [virtualExperiment, setVirtualExperimentState] = useState(() => {
@@ -428,14 +430,17 @@ function App({
                     <select
                       className="composer-effort"
                       aria-label={t("Reasoning effort")}
-                      title={t("Reasoning effort")}
+                      title={t(effortSupportMessage(config.id, config.model))}
+                      aria-describedby={effortHelpId}
+                      aria-invalid={unsupportedModelEffort(config.id, config.model, config.reasoningEffort) || undefined}
                       value={effortFor(config.id, config.reasoningEffort)}
                       disabled={!chat || !config.model.trim() || working || navigating || processingFiles}
                       onChange={(event) => setModelEffort(event.target.value)}
                     >
-                      {effortOptions(config.id).map((effort) => <option key={effort} value={effort}>{t(effort === "default" ? "Model default" : effort)}</option>)}
+                      <ReasoningEffortOptions provider={config.id} model={config.model} value={config.reasoningEffort} t={t} />
                     </select>
                     <ChevronDown size={18} aria-hidden="true" />
+                    <span className="visually-hidden" id={effortHelpId}>{t(unsupportedModelEffort(config.id, config.model, config.reasoningEffort) ? "Selected reasoning effort is not supported by this model. Choose a supported level or Model default." : effortSupportMessage(config.id, config.model))}</span>
                   </span>
                 </>
               }

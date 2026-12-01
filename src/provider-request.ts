@@ -1,4 +1,4 @@
-import { effortFor } from "./reasoning-effort";
+import { assertModelEffort, effortFor } from "./reasoning-effort";
 import { requestsStreamUsage } from "./provider-config";
 import { anthropicToolFields, geminiToolFields, openAIToolFields } from "./provider-tool-encoding";
 import type { ToolRequest } from "./provider-tool-types";
@@ -159,5 +159,7 @@ export const providerRequestAdapters: Record<ProviderId, ProviderRequestAdapter>
 };
 
 export function buildRequest(config: ProviderConfig, messages: Message[], tool?: ToolRequest): ProviderRequest {
+  if (!(tool && requiresLunaToolCompatibility(config)))
+    assertModelEffort(config.id, config.model, config.reasoningEffort);
   return providerRequestAdapters[config.id](config, requestHistory(messages), tool);
 }

@@ -1,6 +1,12 @@
 import { msExtra } from "./i18n-ms-extra";
 // Browser-local Malay translations. Unknown entries fall back to the English source.
 export const ms: Record<string, string> = {
+  "Available levels are based on provider documentation.": "Tahap yang tersedia berdasarkan dokumentasi penyedia.",
+  "Supported levels are not verified for this model.": "Tahap yang disokong belum disahkan untuk model ini.",
+  "Known restrictions are based on provider documentation; other levels are not verified.": "Sekatan yang diketahui berdasarkan dokumentasi penyedia; tahap lain belum disahkan.",
+  "Selected reasoning effort is not supported by this model. Choose a supported level or Model default.": "Tahap penaakulan yang dipilih tidak disokong oleh model ini. Pilih tahap yang disokong atau lalai model.",
+  "{level} (not supported by this model)": "{level} (tidak disokong oleh model ini)",
+  "Reasoning support is described in provider documentation.": "Sokongan penaakulan diterangkan dalam dokumentasi penyedia.",
   "Provider connection": "Sambungan penyedia",
   "Browse models": "Layari model",
   "Models": "Model",

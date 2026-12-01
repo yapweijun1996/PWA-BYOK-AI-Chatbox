@@ -3,7 +3,8 @@ import { useRef, useState, useSyncExternalStore } from "react";
 import { storage } from "../storage";
 import { ProviderMark } from "./ProviderMark";
 import { ProviderModelPicker } from "./ProviderModelPicker";
-import { effortFor, effortOptions } from "../reasoning-effort";
+import { effortFor, effortSupportMessage, modelEffortInfo, unsupportedModelEffort } from "../reasoning-effort";
+import { ReasoningEffortOptions } from "./ReasoningEffortOptions";
 import { downloadBackup } from "../backup";
 import { formatSize } from "../format-size";
 import { interpolate, translateNotice } from "../i18n";
@@ -250,15 +251,16 @@ export function SettingsView({ workspace, virtualExperiment, onVirtualExperiment
                   <div className="provider-capability-section">
                   <label className="field">
                     {t("Reasoning effort")}
-                    <select disabled={!config.model.trim()} value={effortFor(config.id, config.reasoningEfforts?.[config.model])} onChange={(e) => {
+                    <select disabled={!config.model.trim()} aria-invalid={unsupportedModelEffort(config.id, config.model, config.reasoningEfforts?.[config.model]) || undefined} aria-describedby="provider-effort-help" value={effortFor(config.id, config.reasoningEfforts?.[config.model])} onChange={(e) => {
                       const effort = effortFor(config.id, e.target.value);
                       void updateConfig({ reasoningEfforts: { ...config.reasoningEfforts, [config.model]: effort }, reasoningEffort: effort });
                     }}>
-                      {effortOptions(config.id).map((effort) => <option key={effort} value={effort}>{t(effort === "default" ? "Model default" : effort)}</option>)}
+                      <ReasoningEffortOptions provider={config.id} model={config.model} value={config.reasoningEfforts?.[config.model]} t={t} />
                     </select>
                   </label>
                   <p className="hint">{t("Saved per provider and model. Only choose a level supported by the model; unsupported settings may be rejected. Existing conversation overrides keep their saved settings.")}</p>
-                  <p className="provider-capability-note">{selectedModel?.reasoning === true ? t("Reasoning is listed in provider metadata; supported effort levels may vary.") : t("Reasoning capability and supported effort levels are not confirmed for this model.")}</p>
+                  <p id="provider-effort-help" className="provider-capability-note">{t(unsupportedModelEffort(config.id, config.model, config.reasoningEfforts?.[config.model]) ? "Selected reasoning effort is not supported by this model. Choose a supported level or Model default." : effortSupportMessage(config.id, config.model))}</p>
+                  <p className="provider-capability-note">{selectedModel?.reasoning === true ? t("Reasoning is listed in provider metadata; supported effort levels may vary.") : modelEffortInfo(config.id, config.model).source !== "unknown" ? t("Reasoning support is described in provider documentation.") : t("Reasoning capability and supported effort levels are not confirmed for this model.")}</p>
                   <p className="provider-capability-note">{selectedModel?.vision === true ? t("Image input is listed in provider metadata.") : t("Image input capability is not confirmed by provider metadata.")} {selectedModel?.tools === true ? t("Tool calling is listed in provider metadata.") : t("Tool calling capability is not confirmed by this catalog.")}</p>
                   <datalist id="model-list">
                     {models.map(({ id }) => (

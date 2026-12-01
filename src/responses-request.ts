@@ -2,6 +2,7 @@ import { responsesTools as tools } from "./provider-tool-encoders/responses";
 import { invalid, type ResponsesExchange } from "./responses-types";
 import { replay, validResponsesReplay } from "./responses-replay";
 import type { Message } from "./types";
+import { assertModelEffort } from "./reasoning-effort";
 
 /** Builds only stateless requests; user-selected active branch must be supplied by the caller. */
 export function buildResponsesRequest(
@@ -15,6 +16,7 @@ export function buildResponsesRequest(
   requestSummary = false,
   effort: import("./reasoning-effort").ReasoningEffort = "default",
 ) {
+  assertModelEffort("openai", model, effort);
   const completed: Message[] = [];
   for (const message of history) {
     if (message.role !== "user" && message.status !== "complete") continue;

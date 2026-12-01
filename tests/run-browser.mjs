@@ -88,6 +88,7 @@ try {
     "tests/openai-luna-smoke.mjs",
     "tests/responses-errors-smoke.mjs",
     "tests/reasoning-effort-smoke.mjs",
+    "tests/model-effort-capabilities-smoke.mjs",
     "tests/composer-effort-vault-smoke.mjs",
     "tests/composer-mobile-alignment-smoke.mjs",
     "tests/local-tools-smoke.mjs",

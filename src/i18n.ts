@@ -12,6 +12,12 @@ export function resolveLanguage(
     : preference;
 }
 export const zh: Record<string, string> = {
+  "Available levels are based on provider documentation.": "可选强度依据服务商文档。",
+  "Supported levels are not verified for this model.": "尚未验证此模型支持的强度。",
+  "Known restrictions are based on provider documentation; other levels are not verified.": "已知限制依据服务商文档；其他强度尚未验证。",
+  "Selected reasoning effort is not supported by this model. Choose a supported level or Model default.": "此模型不支持所选推理强度，请选择受支持的强度或模型默认值。",
+  "{level} (not supported by this model)": "{level}（此模型不支持）",
+  "Reasoning support is described in provider documentation.": "服务商文档说明了此模型的推理支持。",
   "Provider connection": "服务商连接",
   "Browse models": "浏览模型",
   "Models": "模型",
