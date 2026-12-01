@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   cleanFavorites,
   cleanSelections,
+  filterSavedModels,
+  removeFavoriteModels,
   matchesPrice,
   matchesPriceRange,
   parsePriceRange,
@@ -163,5 +165,42 @@ describe("shortcut management and price ranges", () => {
         outputMax: "",
       }).active,
     ).toBe(false);
+  });
+});
+
+describe("saved model search and batch removal", () => {
+  it("matches IDs, provider labels and loaded names without changing order", () => {
+    const models = [
+      { provider: "openai" as const, id: "shared" },
+      { provider: "openrouter" as const, id: "vendor/alpha" },
+      { provider: "lmstudio" as const, id: "local-beta" },
+    ];
+    const names = new Map([
+      [modelKey("openrouter", "vendor/alpha"), "Vision Example"],
+    ]);
+    expect(filterSavedModels(models, "OPENROUTER vision", names)).toEqual([
+      models[1],
+    ]);
+    expect(filterSavedModels(models, "studio BETA", names)).toEqual([
+      models[2],
+    ]);
+    expect(filterSavedModels(models, "unmatched", names)).toEqual([]);
+    expect(filterSavedModels(models, "", names)).toEqual(models);
+    expect(filterSavedModels(models, "vision", new Map())).toEqual([]);
+  });
+  it("removes only selected provider/model pairs, preserving order and other data", () => {
+    const models = [
+      { provider: "openai" as const, id: "same" },
+      { provider: "openrouter" as const, id: "same" },
+      { provider: "lmstudio" as const, id: "third" },
+    ];
+    expect(
+      removeFavoriteModels(models, [
+        { provider: "openrouter", id: "same" },
+        { provider: "openai", id: "missing" },
+      ]),
+    ).toEqual([models[0], models[2]]);
+    expect(models).toHaveLength(3);
+    expect(removeFavoriteModels(models, [])).toEqual(models);
   });
 });

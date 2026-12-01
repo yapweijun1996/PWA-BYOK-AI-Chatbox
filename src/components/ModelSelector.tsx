@@ -73,6 +73,7 @@ export function ModelSelector({
   selections,
   onToggleFavorite,
   onMoveFavorite,
+  onRemoveFavorites,
   onRemoveUsage,
   onClearUsage,
   frequentSort,
@@ -95,6 +96,7 @@ export function ModelSelector({
   selections: ModelSelection[];
   onToggleFavorite: (provider: ProviderId, id: string) => void;
   onMoveFavorite: (provider: ProviderId, id: string, direction: -1 | 1) => void;
+  onRemoveFavorites: (selected: ModelReference[]) => Promise<boolean>;
   onRemoveUsage: (provider: ProviderId, id: string) => void;
   onClearUsage: () => Promise<boolean>;
   frequentSort: FrequentModelSort;
@@ -630,11 +632,13 @@ export function ModelSelector({
               <ModelShortcutManager
                 locale={locale}
                 favorites={favorites}
+                groups={groups}
                 selections={selections}
                 frequent={frequent}
                 frequentSort={frequentSort}
                 onToggleFavorite={onToggleFavorite}
                 onMoveFavorite={onMoveFavorite}
+                onRemoveFavorites={onRemoveFavorites}
                 onRemoveUsage={onRemoveUsage}
                 onClearUsage={onClearUsage}
                 onFrequentSort={(value) => {

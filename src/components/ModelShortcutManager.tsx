@@ -1,60 +1,35 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { ArrowDown, ArrowUp, ChevronRight, Trash2 } from "lucide-react";
+import { ModelManageIdentity } from "./ModelManageIdentity";
+import { ModelFavoriteBatchControls } from "./ModelFavoriteBatchControls";
 import { translate, type Locale } from "../i18n";
 import {
   modelKey,
+  filterSavedModels,
   type FrequentModelSort,
   type ModelReference,
   type ModelSelection,
 } from "../model-preferences";
 import { labels, type ProviderId } from "../types";
-
-function ModelManageIdentity({
-  id,
-  description,
-  locale,
-}: {
-  id: string;
-  description: string;
-  locale: Locale;
-}) {
-  const t = (text: string) => translate(locale, text);
-  return (
-    <div className="model-manage-identity">
-      {id.length > 28 ? (
-        <details className="model-identity-details">
-          <summary
-            aria-label={t("Toggle full model ID for {model}").replace(
-              "{model}",
-              `${id} · ${description}`,
-            )}
-          >
-            <strong className="model-identity-preview" aria-hidden="true">
-              {id}
-            </strong>
-            <span className="model-identity-toggle" aria-hidden="true">
-              <span className="model-identity-more">{t("Show full ID")}</span>
-              <span className="model-identity-less">{t("Hide full ID")}</span>
-            </span>
-          </summary>
-          <code>{id}</code>
-        </details>
-      ) : (
-        <strong>{id}</strong>
-      )}
-      <small>{description}</small>
-    </div>
-  );
-}
+import type { ModelOption } from "../model-options";
 
 export function ModelShortcutManager({
   locale,
   favorites,
+  groups,
   selections,
   frequent,
   frequentSort,
   onToggleFavorite,
   onMoveFavorite,
+  onRemoveFavorites,
   onRemoveUsage,
   onClearUsage,
   onFrequentSort,
@@ -63,11 +38,13 @@ export function ModelShortcutManager({
 }: {
   locale: Locale;
   favorites: ModelReference[];
+  groups: Array<{ provider: ProviderId; options: ModelOption[] }>;
   selections: ModelSelection[];
   frequent: ModelSelection[];
   frequentSort: FrequentModelSort;
   onToggleFavorite: (provider: ProviderId, id: string) => void;
   onMoveFavorite: (provider: ProviderId, id: string, direction: -1 | 1) => void;
+  onRemoveFavorites: (selected: ModelReference[]) => Promise<boolean>;
   onRemoveUsage: (provider: ProviderId, id: string) => void;
   onClearUsage: () => Promise<boolean>;
   onFrequentSort: (value: FrequentModelSort) => void;
@@ -79,6 +56,71 @@ export function ModelShortcutManager({
   const [confirmClear, setConfirmClear] = useState(false);
   const [clearing, setClearing] = useState(false);
   const [clearError, setClearError] = useState(false);
+  const [query, setQuery] = useState("");
+  const [batchMode, setBatchMode] = useState(false);
+  const [selectedKeys, setSelectedKeys] = useState<Set<string>>(
+    () => new Set(),
+  );
+  const [pendingFavorites, setPendingFavorites] = useState<ModelReference[]>();
+  const [batchBusy, setBatchBusy] = useState(false);
+  const [batchError, setBatchError] = useState(false);
+  const batchLock = useRef(false);
+  const batchCancel = useRef<HTMLButtonElement>(null);
+  const batchRemove = useRef<HTMLButtonElement>(null);
+  const favoriteSection = useRef<HTMLDetailsElement>(null);
+  const usageSection = useRef<HTMLDetailsElement>(null);
+  const reorderHintId = useId();
+  const batchPromptId = useId();
+  const searchActive = Boolean(query.trim());
+  const savedNames = useMemo(() => {
+    if (!manageOpen) return new Map<string, string>();
+    const wanted = new Set(
+      [...favorites, ...selections].map((item) =>
+        modelKey(item.provider, item.id),
+      ),
+    );
+    const found = new Map<string, string>();
+    for (const group of groups)
+      for (const option of group.options) {
+        const key = modelKey(group.provider, option.id);
+        if (wanted.has(key) && option.name) found.set(key, option.name);
+      }
+    return found;
+  }, [manageOpen, groups, favorites, selections]);
+  const favoriteIndexes = useMemo(
+    () =>
+      new Map(
+        favorites.map((item, index) => [
+          modelKey(item.provider, item.id),
+          index,
+        ]),
+      ),
+    [favorites],
+  );
+  useEffect(() => {
+    if (pendingFavorites || batchBusy) return;
+    setSelectedKeys((current) => {
+      const next = new Set(
+        [...current].filter((key) => favoriteIndexes.has(key)),
+      );
+      return next.size === current.size ? current : next;
+    });
+  }, [favoriteIndexes, pendingFavorites, batchBusy]);
+  const visibleFavorites = useMemo(
+    () => filterSavedModels(favorites, query, savedNames),
+    [favorites, query, savedNames],
+  );
+  const visibleUsage = useMemo(
+    () => filterSavedModels(frequent, query, savedNames),
+    [frequent, query, savedNames],
+  );
+  const selectedFavorites = favorites.filter((item) =>
+    selectedKeys.has(modelKey(item.provider, item.id)),
+  );
+  const visibleSelected = visibleFavorites.filter((item) =>
+    selectedKeys.has(modelKey(item.provider, item.id)),
+  ).length;
+  const hiddenSelected = selectedFavorites.length - visibleSelected;
   const clearPromptId = useId();
   const clearButton = useRef<HTMLButtonElement>(null);
   const cancelClear = useRef<HTMLButtonElement>(null);
@@ -109,21 +151,83 @@ export function ModelShortcutManager({
     if (confirmClear) cancelClear.current?.focus();
   }, [confirmClear]);
   useLayoutEffect(() => {
-    if (!focusAfterClear.current || confirmClear || clearing) return;
+    if (pendingFavorites) batchCancel.current?.focus();
+  }, [pendingFavorites]);
+  useLayoutEffect(() => {
+    if (
+      !focusAfterClear.current ||
+      confirmClear ||
+      clearing ||
+      pendingFavorites ||
+      batchBusy
+    )
+      return;
     focusAfterClear.current = false;
     if (managerSummary.current?.isConnected) managerSummary.current.focus();
     else focusSearch();
-  }, [clearing, confirmClear, favorites.length, focusSearch]);
+  }, [
+    clearing,
+    confirmClear,
+    pendingFavorites,
+    batchBusy,
+    favorites.length,
+    focusSearch,
+  ]);
+  const confirmFavoriteRemoval = () => {
+    if (!pendingFavorites || batchLock.current) return;
+    batchLock.current = true;
+    setBatchBusy(true);
+    const confirmed = pendingFavorites;
+    void onRemoveFavorites(confirmed)
+      .then((saved) => {
+        if (!mounted.current) return;
+        if (saved) {
+          focusAfterClear.current = true;
+          setPendingFavorites(undefined);
+          setBatchError(false);
+          setBatchMode(false);
+          setSelectedKeys(new Set());
+          announce(
+            t(
+              confirmed.length === 1
+                ? "{count} favorite removed."
+                : "{count} favorites removed.",
+            ).replace("{count}", String(confirmed.length)),
+          );
+        } else setBatchError(true);
+      })
+      .catch(() => {
+        if (mounted.current) setBatchError(true);
+      })
+      .finally(() => {
+        batchLock.current = false;
+        if (mounted.current) setBatchBusy(false);
+      });
+  };
   return (
     <>
       {(favorites.length > 0 ||
         selections.length > 0 ||
         confirmClear ||
-        clearing) && (
+        clearing ||
+        pendingFavorites ||
+        batchBusy) && (
         <details
           className="model-manage"
           open={manageOpen}
-          onToggle={(event) => setManageOpen(event.currentTarget.open)}
+          onToggle={(event) => {
+            const next = event.currentTarget.open;
+            setManageOpen(next);
+            if (!next && !batchLock.current && !clearing) {
+              setQuery("");
+              setBatchMode(false);
+              setSelectedKeys(new Set());
+              setPendingFavorites(undefined);
+              setBatchError(false);
+              setConfirmClear(false);
+              setClearError(false);
+            }
+          }}
         >
           <summary ref={managerSummary}>{t("Manage model shortcuts")}</summary>
           {manageOpen && (
@@ -131,87 +235,281 @@ export function ModelShortcutManager({
               <p className="model-manage-mobile-hint">
                 {t("Close management to return to models.")}
               </p>
-              {favorites.length > 0 && (
+              <div className="model-manage-search">
+                <label htmlFor={reorderHintId + "-search"}>
+                  {t("Search saved models")}
+                </label>
+                <input
+                  id={reorderHintId + "-search"}
+                  type="search"
+                  value={query}
+                  disabled={Boolean(pendingFavorites) || batchBusy}
+                  placeholder={t("Search model IDs, providers or loaded names")}
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    setQuery(value);
+                    if (value.trim()) {
+                      if (favoriteSection.current)
+                        favoriteSection.current.open = true;
+                      if (usageSection.current)
+                        usageSection.current.open = true;
+                    }
+                  }}
+                  onKeyDown={(event) => {
+                    if (
+                      event.key === "Escape" &&
+                      query &&
+                      !event.nativeEvent.isComposing
+                    ) {
+                      event.preventDefault();
+                      event.stopPropagation();
+                      setQuery("");
+                    }
+                  }}
+                />
+                <p>
+                  {t(
+                    "Search covers saved IDs, providers and currently loaded names.",
+                  )}
+                </p>
+                {searchActive && (
+                  <p role="status" aria-atomic="true">
+                    {t("{favorites} and {usage} match.")
+                      .replace(
+                        "{favorites}",
+                        t(
+                          visibleFavorites.length === 1
+                            ? "{count} favorite"
+                            : "{count} favorites",
+                        ).replace("{count}", String(visibleFavorites.length)),
+                      )
+                      .replace(
+                        "{usage}",
+                        t(
+                          visibleUsage.length === 1
+                            ? "{count} usage record"
+                            : "{count} usage records",
+                        ).replace("{count}", String(visibleUsage.length)),
+                      )}
+                  </p>
+                )}
+              </div>
+              {(favorites.length > 0 || pendingFavorites || batchBusy) && (
                 <div className="model-manage-group">
-                  <details className="model-manage-section" open>
+                  <details
+                    ref={favoriteSection}
+                    className="model-manage-section"
+                    open
+                  >
                     <summary>
                       <ChevronRight size={16} aria-hidden="true" />
                       <h3>{t("Favorite models")}</h3>
-                      <span aria-hidden="true">{favorites.length}</span>
+                      <span aria-hidden="true">
+                        {searchActive
+                          ? `${visibleFavorites.length} / ${favorites.length}`
+                          : favorites.length}
+                      </span>
                     </summary>
-                    <p>{t("Use the arrows to set the shortcut order.")}</p>
-                    <div className="model-manage-list">
-                      {favorites.map((item, index) => (
-                        <div
-                          className="model-manage-row"
-                          key={modelKey(item.provider, item.id)}
-                        >
-                          <ModelManageIdentity
-                            id={item.id}
-                            description={labels[item.provider]}
-                            locale={locale}
-                          />
-                          <div className="model-manage-actions">
-                            <button
-                              type="button"
-                              aria-label={t("Move {model} up").replace(
-                                "{model}",
-                                `${item.id} · ${labels[item.provider]}`,
-                              )}
-                              aria-disabled={index === 0}
-                              onClick={() => {
-                                if (index > 0)
-                                  onMoveFavorite(item.provider, item.id, -1);
-                              }}
-                            >
-                              <ArrowUp size={18} aria-hidden="true" />
-                            </button>
-                            <button
-                              type="button"
-                              aria-label={t("Move {model} down").replace(
-                                "{model}",
-                                `${item.id} · ${labels[item.provider]}`,
-                              )}
-                              aria-disabled={index === favorites.length - 1}
-                              onClick={() => {
-                                if (index < favorites.length - 1)
-                                  onMoveFavorite(item.provider, item.id, 1);
-                              }}
-                            >
-                              <ArrowDown size={18} aria-hidden="true" />
-                            </button>
-                            <button
-                              type="button"
-                              aria-label={t(
-                                "Remove {model} from favorites",
-                              ).replace(
-                                "{model}",
-                                `${item.id} · ${labels[item.provider]}`,
-                              )}
-                              onClick={(event) => {
-                                focusAfterRemoval(
-                                  event.currentTarget,
-                                  favorites.length > 1 || selections.length > 0,
-                                );
-                                onToggleFavorite(item.provider, item.id);
-                              }}
-                            >
-                              <Trash2 size={18} aria-hidden="true" />
-                            </button>
+                    {!batchMode && (
+                      <p id={reorderHintId}>
+                        {t(
+                          searchActive
+                            ? "Clear the management search to reorder favorites."
+                            : "Use the arrows to set the shortcut order.",
+                        )}
+                      </p>
+                    )}
+                    <ModelFavoriteBatchControls
+                      locale={locale}
+                      state={{
+                        mode: batchMode,
+                        clearingUsage: confirmClear,
+                        pendingCount: pendingFavorites?.length,
+                        busy: batchBusy,
+                        error: batchError,
+                        selectedCount: selectedFavorites.length,
+                        hiddenCount: hiddenSelected,
+                        visibleCount: visibleFavorites.length,
+                      }}
+                      promptId={batchPromptId}
+                      cancelRef={batchCancel}
+                      removeRef={batchRemove}
+                      actions={{
+                        toggleMode: () => {
+                          setBatchMode((value) => !value);
+                          setSelectedKeys(new Set());
+                        },
+                        selectAll: () =>
+                          setSelectedKeys(
+                            (current) =>
+                              new Set([
+                                ...current,
+                                ...visibleFavorites.map((item) =>
+                                  modelKey(item.provider, item.id),
+                                ),
+                              ]),
+                          ),
+                        clearSelection: () => setSelectedKeys(new Set()),
+                        requestRemoval: () => {
+                          setBatchError(false);
+                          setPendingFavorites(
+                            selectedFavorites.map(({ provider, id }) => ({
+                              provider,
+                              id,
+                            })),
+                          );
+                        },
+                        cancelRemoval: () => {
+                          setPendingFavorites(undefined);
+                          setBatchError(false);
+                          requestAnimationFrame(() =>
+                            batchRemove.current?.focus(),
+                          );
+                        },
+                        confirmRemoval: confirmFavoriteRemoval,
+                      }}
+                    />
+                    {searchActive &&
+                      !pendingFavorites &&
+                      visibleFavorites.length === 0 && (
+                        <p className="model-manage-empty">
+                          {t("No matching favorites.")}
+                        </p>
+                      )}
+                    <div
+                      className="model-manage-list"
+                      hidden={Boolean(pendingFavorites)}
+                    >
+                      {visibleFavorites.map((item) => {
+                        const key = modelKey(item.provider, item.id);
+                        const index = favoriteIndexes.get(key) ?? -1;
+                        return (
+                          <div
+                            className="model-manage-row"
+                            data-selecting={batchMode || undefined}
+                            key={key}
+                          >
+                            {batchMode && (
+                              <label className="model-batch-checkbox">
+                                <input
+                                  type="checkbox"
+                                  checked={selectedKeys.has(key)}
+                                  disabled={
+                                    Boolean(pendingFavorites) || batchBusy
+                                  }
+                                  aria-label={t("Select {model}").replace(
+                                    "{model}",
+                                    `${item.id} · ${labels[item.provider]}`,
+                                  )}
+                                  onChange={(event) => {
+                                    const checked = event.target.checked;
+                                    setSelectedKeys((current) => {
+                                      const next = new Set(current);
+                                      if (checked) next.add(key);
+                                      else next.delete(key);
+                                      return next;
+                                    });
+                                  }}
+                                />
+                              </label>
+                            )}
+                            <ModelManageIdentity
+                              id={item.id}
+                              name={savedNames.get(key)}
+                              description={labels[item.provider]}
+                              locale={locale}
+                            />
+                            {!batchMode && (
+                              <div className="model-manage-actions">
+                                <button
+                                  type="button"
+                                  aria-label={t("Move {model} up").replace(
+                                    "{model}",
+                                    `${item.id} · ${labels[item.provider]}`,
+                                  )}
+                                  aria-describedby={
+                                    searchActive ? reorderHintId : undefined
+                                  }
+                                  aria-disabled={searchActive || index <= 0}
+                                  onClick={() => {
+                                    if (!searchActive && index > 0)
+                                      onMoveFavorite(
+                                        item.provider,
+                                        item.id,
+                                        -1,
+                                      );
+                                  }}
+                                >
+                                  <ArrowUp size={18} aria-hidden="true" />
+                                </button>
+                                <button
+                                  type="button"
+                                  aria-label={t("Move {model} down").replace(
+                                    "{model}",
+                                    `${item.id} · ${labels[item.provider]}`,
+                                  )}
+                                  aria-describedby={
+                                    searchActive ? reorderHintId : undefined
+                                  }
+                                  aria-disabled={
+                                    searchActive ||
+                                    index < 0 ||
+                                    index === favorites.length - 1
+                                  }
+                                  onClick={() => {
+                                    if (
+                                      !searchActive &&
+                                      index >= 0 &&
+                                      index < favorites.length - 1
+                                    )
+                                      onMoveFavorite(item.provider, item.id, 1);
+                                  }}
+                                >
+                                  <ArrowDown size={18} aria-hidden="true" />
+                                </button>
+                                <button
+                                  type="button"
+                                  aria-label={t(
+                                    "Remove {model} from favorites",
+                                  ).replace(
+                                    "{model}",
+                                    `${item.id} · ${labels[item.provider]}`,
+                                  )}
+                                  onClick={(event) => {
+                                    focusAfterRemoval(
+                                      event.currentTarget,
+                                      favorites.length > 1 ||
+                                        selections.length > 0,
+                                    );
+                                    onToggleFavorite(item.provider, item.id);
+                                  }}
+                                >
+                                  <Trash2 size={18} aria-hidden="true" />
+                                </button>
+                              </div>
+                            )}
                           </div>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   </details>
                 </div>
               )}
               {selections.length > 0 && (
                 <div className="model-manage-group">
-                  <details className="model-manage-section" open>
+                  <details
+                    ref={usageSection}
+                    className="model-manage-section"
+                    open
+                  >
                     <summary>
                       <ChevronRight size={16} aria-hidden="true" />
                       <h3>{t("Frequently used")}</h3>
-                      <span aria-hidden="true">{selections.length}</span>
+                      <span aria-hidden="true">
+                        {searchActive
+                          ? `${visibleUsage.length} / ${selections.length}`
+                          : selections.length}
+                      </span>
                     </summary>
                     <label className="model-sort-label">
                       {t("Sort usage by")}
@@ -229,14 +527,22 @@ export function ModelShortcutManager({
                         <option value="model">{t("Model ID")}</option>
                       </select>
                     </label>
+                    {searchActive && visibleUsage.length === 0 && (
+                      <p className="model-manage-empty">
+                        {t("No matching usage records.")}
+                      </p>
+                    )}
                     <div className="model-manage-list">
-                      {frequent.map((item) => (
+                      {visibleUsage.map((item) => (
                         <div
                           className="model-manage-row"
                           key={modelKey(item.provider, item.id)}
                         >
                           <ModelManageIdentity
                             id={item.id}
+                            name={savedNames.get(
+                              modelKey(item.provider, item.id),
+                            )}
                             locale={locale}
                             description={`${labels[item.provider]} · ${t(item.count === 1 ? "{count} attempt" : "{count} attempts").replace("{count}", String(item.count))}`}
                           />
@@ -264,19 +570,22 @@ export function ModelShortcutManager({
                   </details>
                 </div>
               )}
-              {selections.length > 0 && !confirmClear && (
-                <button
-                  ref={clearButton}
-                  type="button"
-                  className="secondary"
-                  onClick={() => {
-                    setClearError(false);
-                    setConfirmClear(true);
-                  }}
-                >
-                  {t("Clear usage history")}
-                </button>
-              )}
+              {selections.length > 0 &&
+                !confirmClear &&
+                !batchMode &&
+                !pendingFavorites && (
+                  <button
+                    ref={clearButton}
+                    type="button"
+                    className="secondary"
+                    onClick={() => {
+                      setClearError(false);
+                      setConfirmClear(true);
+                    }}
+                  >
+                    {t("Clear usage history")}
+                  </button>
+                )}
               {confirmClear && (
                 <div
                   className="model-clear-confirm"

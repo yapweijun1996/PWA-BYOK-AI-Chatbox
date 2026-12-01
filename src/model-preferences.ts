@@ -1,4 +1,4 @@
-import { providerIds, type ProviderId } from "./types";
+import { labels, providerIds, type ProviderId } from "./types";
 import type { ModelOption } from "./model-options";
 
 export type ModelReference = { provider: ProviderId; id: string };
@@ -195,4 +195,35 @@ export function matchesPriceRange(
     (bounds.outputMin === undefined || !below(output, bounds.outputMin)) &&
     (bounds.outputMax === undefined || !above(output, bounds.outputMax))
   );
+}
+
+/** Search only locally saved models; names are supplied by loaded catalogs. */
+export function filterSavedModels<T extends ModelReference>(
+  rows: readonly T[],
+  query: string,
+  names: ReadonlyMap<string, string>,
+): T[] {
+  const terms = query
+    .normalize("NFKD")
+    .toLowerCase()
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (!terms.length) return [...rows];
+  return rows.filter((row) => {
+    const label =
+      `${labels[row.provider]} ${row.provider} ${row.id} ${names.get(modelKey(row.provider, row.id)) ?? ""}`
+        .normalize("NFKD")
+        .toLowerCase();
+    return terms.every((term) => label.includes(term));
+  });
+}
+
+/** Remove exactly the confirmed provider/model pairs and preserve all other order. */
+export function removeFavoriteModels(
+  rows: ModelReference[],
+  selected: readonly ModelReference[],
+): ModelReference[] {
+  const keys = new Set(selected.map((row) => modelKey(row.provider, row.id)));
+  return rows.filter((row) => !keys.has(modelKey(row.provider, row.id)));
 }
