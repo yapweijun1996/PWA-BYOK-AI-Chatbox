@@ -1,4 +1,8 @@
-import { ArrowLeft, Download, Upload, Sparkles, Trash2 } from "lucide-react";
+import { ArrowLeft, Download, Upload, Trash2 } from "lucide-react";
+import { useRef, useState, useSyncExternalStore } from "react";
+import { storage } from "../storage";
+import { ProviderMark } from "./ProviderMark";
+import { ProviderModelPicker } from "./ProviderModelPicker";
 import { effortFor, effortOptions } from "../reasoning-effort";
 import { downloadBackup } from "../backup";
 import { formatSize } from "../format-size";
@@ -11,9 +15,12 @@ import { LmStudioAddressEditor } from "./LmStudioAddressEditor";
 import { MemorySettings } from "./MemorySettings";
 import { PreferenceFields } from "./Preferences";
 
-type SettingsWorkspace = Pick<ReturnType<typeof useWorkspace>, "locale" | "t" | "threads" | "view" | "working" | "processingFiles" | "navigating" | "clearing" | "settings" | "settingsHeading" | "importInput" | "saveSettings" | "remove" | "chat" | "config" | "selectModel" | "setView" | "reasoningLabel" | "setReasoning" | "browseProvider" | "toggleConversationConfig" | "updateConfig" | "models" | "showKey" | "keyInput" | "setKeyInput" | "setShowKey" | "saveKey" | "setSaveKey" | "storeKey" | "deleteKey" | "hasSessionCredential" | "hasVault" | "hasLegacyVault" | "testConnection" | "usage" | "requestPersistence" | "exportData" | "exportPlan" | "importFile" | "importPreferences" | "setImportPreferences" | "importPreview" | "importDestination" | "finishImport" | "discardImport" | "clearData" | "preferences">;
+type SettingsWorkspace = Pick<ReturnType<typeof useWorkspace>, "locale" | "t" | "threads" | "view" | "working" | "processingFiles" | "navigating" | "clearing" | "settings" | "settingsHeading" | "importInput" | "saveSettings" | "remove" | "chat" | "config" | "selectModel" | "setView" | "reasoningLabel" | "setReasoning" | "browseProvider" | "toggleConversationConfig" | "updateConfig" | "models" | "showKey" | "keyInput" | "setKeyInput" | "setShowKey" | "saveKey" | "setSaveKey" | "storeKey" | "deleteKey" | "hasSessionCredential" | "hasVault" | "hasLegacyVault" | "testConnection" | "testModelAccess" | "providerStatuses" | "selectedModel" | "usage" | "requestPersistence" | "exportData" | "exportPlan" | "importFile" | "importPreferences" | "setImportPreferences" | "importPreview" | "importDestination" | "finishImport" | "discardImport" | "clearData" | "preferences">;
 export function SettingsView({ workspace, virtualExperiment, onVirtualExperiment }: { workspace: SettingsWorkspace; virtualExperiment: boolean; onVirtualExperiment: (value: boolean) => void }) {
-  const { locale, t, threads, view, working, processingFiles, navigating, clearing, settings, settingsHeading, importInput, saveSettings, remove, chat, config, selectModel, setView, reasoningLabel, setReasoning, browseProvider, toggleConversationConfig, updateConfig, models, showKey, keyInput, setKeyInput, setShowKey, saveKey, setSaveKey, storeKey, deleteKey, hasSessionCredential, hasVault, hasLegacyVault, testConnection, usage, requestPersistence, exportData, exportPlan, importFile, importPreferences, setImportPreferences, importPreview, importDestination, finishImport, discardImport, clearData, preferences } = workspace;
+  const { locale, t, threads, view, working, processingFiles, navigating, clearing, settings, settingsHeading, importInput, saveSettings, remove, chat, config, selectModel, setView, reasoningLabel, setReasoning, browseProvider, toggleConversationConfig, updateConfig, models, showKey, keyInput, setKeyInput, setShowKey, saveKey, setSaveKey, storeKey, deleteKey, hasSessionCredential, hasVault, hasLegacyVault, testConnection, testModelAccess, providerStatuses, selectedModel, usage, requestPersistence, exportData, exportPlan, importFile, importPreferences, setImportPreferences, importPreview, importDestination, finishImport, discardImport, clearData, preferences } = workspace;
+  const [testingModel, setTestingModel] = useState(false);
+  const testingModelRef = useRef(false);
+  const write = useSyncExternalStore(storage.subscribeWrites, storage.getWriteStatus);
   return (
           <section
             className="page settings-page"
@@ -52,23 +59,24 @@ export function SettingsView({ workspace, virtualExperiment, onVirtualExperiment
                     "Connect your own model. Requests go directly from this browser to the selected provider.",
                   )}
                 </p>
-                <div className="provider-tabs">
+                <div className="provider-layout">
+                <nav className="provider-tabs" aria-label={t("AI providers")}>
                   {providers.map((p) => (
                     <button
                       key={p}
                       className={`tab ${config.id === p ? "active" : ""}`}
                       aria-pressed={config.id === p}
+                      aria-label={labels[p]}
+                      data-status={providerStatuses[p]}
                       onClick={() => browseProvider(p)}
                     >
-                      {labels[p]}
+                      <ProviderMark provider={p} /><span className="provider-tab-label"><strong>{labels[p]}</strong><small>{t(providerStatuses[p])}</small></span>
                     </button>
                   ))}
-                </div>
-                <div className="card">
+                </nav>
+                <div className="card provider-card">
                   <div className="card-heading">
-                    <div className="provider-icon">
-                      <Sparkles size={20} />
-                    </div>
+                    <ProviderMark provider={config.id} />
                     <div>
                       <h2>{labels[config.id]}</h2>
                       <p>
@@ -81,12 +89,11 @@ export function SettingsView({ workspace, virtualExperiment, onVirtualExperiment
                             : t("Use your own API key and choose a model.")}
                       </p>
                     </div>
+                    <span className="provider-connection-status" role="status" data-status={providerStatuses[config.id]}>{t(providerStatuses[config.id])}</span>
                   </div>
-                  {config.id === "anthropic" && (
-                    <p className="hint">{t("Anthropic requests use your API key directly in this browser. Use only on a trusted device and network. Your API usage may incur charges.")}</p>
-                  )}
+                  <p className="provider-save-status" role="status">{keyInput ? t("Key entry is not applied until you select Use key.") : write.pending ? t("Saving local changes…") : write.lastOutcome === "failed" ? t("Last local save failed") : t("Provider settings save automatically on this device.")}</p>
                   <div className="button-row">
-                    <button
+                    {settings.provider === config.id ? <span className="provider-default-badge">{t("Default provider")}</span> : <button
                       className="secondary"
                       type="button"
                       disabled={settings.provider === config.id}
@@ -97,7 +104,7 @@ export function SettingsView({ workspace, virtualExperiment, onVirtualExperiment
                           ? "Default provider"
                           : "Set as default provider",
                       )}
-                    </button>
+                    </button>}
                     {chat && (
                       <button
                         className="secondary"
@@ -112,6 +119,90 @@ export function SettingsView({ workspace, virtualExperiment, onVirtualExperiment
                       </button>
                     )}
                   </div>
+                  <p className="provider-capability-note">{t("Provider settings are global. The current chat may use its own model settings.")}</p>
+                  <section className="provider-connection" aria-label={t("Provider connection")}>
+                  <div className="divider" />
+                  <h3>
+                    {config.id === "lmstudio"
+                      ? t("API token (optional)")
+                      : t("API key")}
+                  </h3>
+                  <label className="field">
+                    {config.id === "lmstudio" ? t("Token") : t("Key")}
+                    <div className="password-row">
+                      <input
+                        type={showKey ? "text" : "password"}
+                        aria-label={config.id === "lmstudio" ? t("Token") : t("Key")}
+                        autoComplete="off"
+                        value={keyInput}
+                        onChange={(e) => setKeyInput(e.target.value)}
+                        placeholder={t("Enter API key or token")}
+                      />
+                      <button
+                        className="secondary"
+                        onClick={() => setShowKey(!showKey)}
+                      >
+                        {showKey ? t("Hide") : t("Show")}
+                      </button>
+                    </div>
+                  </label>
+                  <label className="check">
+                    <input
+                      type="checkbox"
+                      checked={saveKey}
+                      onChange={(e) => setSaveKey(e.target.checked)}
+                    />{" "}
+                    {t("Save encrypted on this device")}
+                  </label>
+                  <details className="provider-security-details">
+                    <summary>{t("Key storage and privacy")}</summary>
+                  <p className="hint">
+                    {t(
+                      "Keys are accessible to this app. Device storage does not protect against malicious scripts or a compromised device. Your provider receives your messages.",
+                    )}
+                  </p>
+                  <p className="hint">{t("Saved keys are available automatically on this device. Anyone with access to this browser profile or malicious scripts may be able to use them.")}</p>
+                  {config.id === "anthropic" && (
+                    <p className="hint">{t("Anthropic requests use your API key directly in this browser. Use only on a trusted device and network. Your API usage may incur charges.")}</p>
+                  )}
+                  </details>
+                  {hasLegacyVault && <p className="hint">{t("A key was saved with the old password system. Enter the API key again to replace it with password-free storage, or delete the old saved key.")}</p>}
+                  <div className="button-row">
+                    <button className="primary" onClick={() => void storeKey()}>
+                      {t("Use key")}
+                    </button>
+                    {(hasVault || hasSessionCredential) && (
+                      <>
+                        <button
+                          className="secondary"
+                          onClick={() => void deleteKey()}
+                        >
+                          {t(hasVault ? "Delete saved key" : "Remove session key")}
+                        </button>
+                      </>
+                    )}
+                    <button
+                      className="secondary"
+                      onClick={() => void testConnection()}
+                    >
+                      {t("Test connection")}
+                    </button>
+                    <button className="secondary" type="button" disabled={testingModel} onClick={() => { if (testingModelRef.current) return; testingModelRef.current = true; setTestingModel(true); void testModelAccess().finally(() => { testingModelRef.current = false; setTestingModel(false); }); }}>
+                      {t(testingModel ? "Testing model access…" : "Test model access")}
+                    </button>
+                  </div>
+                  <p className="hint">
+                    {hasSessionCredential
+                      ? t("A key or token is available for this session.")
+                      : hasVault
+                        ? t(hasLegacyVault ? "A legacy key requires replacement." : "Restoring saved key…")
+                        : t("No key is saved.")}{" "}
+                    {t(
+                      "Testing requests the model list and may use network resources. A model list does not confirm the key or chat access.",
+                    )}
+                  </p>
+                  <p className="hint">{t("Testing model access sends a short message and may incur provider charges.")}</p>
+                  </section>
                   {config.id === "lmstudio" && (
                     <>
                       <LmStudioAddressEditor
@@ -138,6 +229,7 @@ export function SettingsView({ workspace, virtualExperiment, onVirtualExperiment
                     </label>
                     <p className="hint">{t("Responses API is experimental and has been tested with a mock interface. Tool history is stored on this device and sent with the active branch.")}</p>
                   </>}
+                  <div className="provider-model-section">
                   <label className="field">
                     {t("Model ID")}
                     <input
@@ -153,6 +245,9 @@ export function SettingsView({ workspace, virtualExperiment, onVirtualExperiment
                       placeholder={t("Enter a model ID or test connection")}
                     />
                   </label>
+                  <ProviderModelPicker key={config.id} provider={config.id} models={models} onSelect={model => selectModel(config.id, model)} onLoad={testConnection} autoLoad={!keyInput && (hasSessionCredential || config.id === "lmstudio")} t={t} />
+                  </div>
+                  <div className="provider-capability-section">
                   <label className="field">
                     {t("Reasoning effort")}
                     <select disabled={!config.model.trim()} value={effortFor(config.id, config.reasoningEfforts?.[config.model])} onChange={(e) => {
@@ -163,6 +258,8 @@ export function SettingsView({ workspace, virtualExperiment, onVirtualExperiment
                     </select>
                   </label>
                   <p className="hint">{t("Saved per provider and model. Only choose a level supported by the model; unsupported settings may be rejected. Existing conversation overrides keep their saved settings.")}</p>
+                  <p className="provider-capability-note">{selectedModel?.reasoning === true ? t("Reasoning is listed in provider metadata; supported effort levels may vary.") : t("Reasoning capability and supported effort levels are not confirmed for this model.")}</p>
+                  <p className="provider-capability-note">{selectedModel?.vision === true ? t("Image input is listed in provider metadata.") : t("Image input capability is not confirmed by provider metadata.")} {selectedModel?.tools === true ? t("Tool calling is listed in provider metadata.") : t("Tool calling capability is not confirmed by this catalog.")}</p>
                   <datalist id="model-list">
                     {models.map(({ id }) => (
                       <option key={id} value={id} />
@@ -205,76 +302,8 @@ export function SettingsView({ workspace, virtualExperiment, onVirtualExperiment
                       </p>
                     </>
                   )}
-                  <div className="divider" />
-                  <h3>
-                    {config.id === "lmstudio"
-                      ? t("API token (optional)")
-                      : t("API key")}
-                  </h3>
-                  <p className="hint">
-                    {t(
-                      "Keys are accessible to this app. Device storage does not protect against malicious scripts or a compromised device. Your provider receives your messages.",
-                    )}
-                  </p>
-                  <label className="field">
-                    {config.id === "lmstudio" ? t("Token") : t("Key")}
-                    <div className="password-row">
-                      <input
-                        type={showKey ? "text" : "password"}
-                        autoComplete="off"
-                        value={keyInput}
-                        onChange={(e) => setKeyInput(e.target.value)}
-                        placeholder={t("Enter API key or token")}
-                      />
-                      <button
-                        className="secondary"
-                        onClick={() => setShowKey(!showKey)}
-                      >
-                        {showKey ? t("Hide") : t("Show")}
-                      </button>
-                    </div>
-                  </label>
-                  <label className="check">
-                    <input
-                      type="checkbox"
-                      checked={saveKey}
-                      onChange={(e) => setSaveKey(e.target.checked)}
-                    />{" "}
-                    {t("Save encrypted on this device")}
-                  </label>
-                  <p className="hint">{t("Saved keys are available automatically on this device. Anyone with access to this browser profile or malicious scripts may be able to use them.")}</p>
-                  {hasLegacyVault && <p className="hint">{t("A key was saved with the old password system. Enter the API key again to replace it with password-free storage, or delete the old saved key.")}</p>}
-                  <div className="button-row">
-                    <button className="primary" onClick={() => void storeKey()}>
-                      {t("Use key")}
-                    </button>
-                    {hasVault && (
-                      <>
-                        <button
-                          className="secondary"
-                          onClick={() => void deleteKey()}
-                        >
-                          {t("Delete saved key")}
-                        </button>
-                      </>
-                    )}
-                    <button
-                      className="secondary"
-                      onClick={() => void testConnection()}
-                    >
-                      {t("Test connection")}
-                    </button>
                   </div>
-                  <p className="hint">
-                    {hasSessionCredential
-                      ? t("A key or token is available for this session.")
-                      : hasVault
-                        ? t(hasLegacyVault ? "A legacy key requires replacement." : "Restoring saved key…")
-                        : t("No key is saved.")}{" "}
-                    {t(
-                      "Testing requests the model list and may use network resources. A model list does not confirm the key or chat access.",
-                    )}
-                  </p>
+                </div>
                 </div>
                 <div className="info">
                   {t(

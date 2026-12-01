@@ -2,7 +2,8 @@ import { effortFor } from "./reasoning-effort";
 import { credentialFor } from "./credential-destination";
 import type { Credentials } from "./credential-manager";
 import { configureModel, type ModelOption } from "./model-options";
-import { listModelOptions } from "./providers";
+import { listModelOptions, streamChat } from "./providers";
+import { observeProviderRound } from "./provider-observation";
 import { profileOverride, type ResolvedConfig, type RequestOverrides } from "./request-config";
 import type { ProviderObservation } from "./reply-runner";
 import type { WorkspaceView } from "./settings-sections";
@@ -159,5 +160,44 @@ export function createModelActions({ settings, config, effective, view, chat, ed
       }
     }
   };
-  return { browseProvider, openProvider, openSettings, updateConfig, toggleConversationConfig, selectModel, loadCatalog, setModelEffort, setReasoning, testConnection };
+  const testModelAccess = async () => {
+    if (workspaceSignal.aborted) return;
+    const target = settings.providers[config.id];
+    const secret = keyInput || credentialFor(target, secrets[target.id]);
+    if (!target.model.trim()) { setNotice("Choose a model before testing access."); return; }
+    if (target.id !== "lmstudio" && !secret) { setNotice("Enter a key or token first."); return; }
+    const controller = new AbortController();
+    const abort = () => controller.abort();
+    workspaceSignal.addEventListener("abort", abort, { once: true });
+    const timeout = setTimeout(abort, 30_000);
+    const usesCurrentCredential = !keyInput || keyInput === credentialFor(target, secrets[target.id]);
+    const run = async () => {
+      let received = false;
+      const probe = new AbortController();
+      const cancelProbe = () => probe.abort();
+      controller.signal.addEventListener("abort", cancelProbe, { once: true });
+      try {
+        await streamChat(target, secret, [{ id: "access-test", role: "user", content: "Reply OK.", createdAt: Date.now() }], probe.signal, (text) => {
+          if (text.trim()) { received = true; probe.abort(); }
+        });
+      } catch (error) {
+        if (!received || controller.signal.aborted) throw error;
+      } finally {
+        controller.signal.removeEventListener("abort", cancelProbe);
+      }
+      if (!received) throw new Error("The model returned no text. Check the model and provider settings.");
+    };
+    try {
+      setNotice("Testing model access…");
+      if (usesCurrentCredential) await observeProviderRound(target, credentialRevision.current, controller.signal, providerObservationSequence, setProviderObservation, run);
+      else await run();
+      if (!workspaceSignal.aborted) setNotice("Model access test succeeded.");
+    } catch (error) {
+      if (!workspaceSignal.aborted) setNotice(controller.signal.aborted ? "Model access test timed out." : errorText(error));
+    } finally {
+      clearTimeout(timeout);
+      workspaceSignal.removeEventListener("abort", abort);
+    }
+  };
+  return { browseProvider, openProvider, openSettings, updateConfig, toggleConversationConfig, selectModel, loadCatalog, setModelEffort, setReasoning, testConnection, testModelAccess };
 }

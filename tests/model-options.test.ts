@@ -24,7 +24,7 @@ describe("composer model capabilities", () => {
       ],
     });
     expect(options).toEqual([
-      { id: "vendor/fast", name: undefined },
+      { id: "vendor/fast", name: undefined, tools: true },
       { id: "vendor/vision", name: "Vision", vision: true, reasoning: true },
     ]);
     expect(compactModelName(options[0])).toBe("fast");

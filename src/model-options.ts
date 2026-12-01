@@ -7,6 +7,7 @@ export type ModelOption = {
   name?: string;
   vision?: boolean;
   reasoning?: boolean;
+  tools?: boolean;
   pricing?: TokenPricing;
 };
 
@@ -70,6 +71,7 @@ export function parseModelOptions(
         option.vision = true;
       if (hasValue(entry.supported_parameters, "reasoning"))
         option.reasoning = true;
+      if (hasValue(entry.supported_parameters, "tools")) option.tools = true;
     } else if (gemini && entry.thinking === true) {
       option.reasoning = true;
     }

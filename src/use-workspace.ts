@@ -61,11 +61,12 @@ import {
   credentialDestination,
   credentialFor,
 } from "./credential-destination";
-import { defaultSettings, id } from "./types";
+import { defaultSettings, id, providerIds } from "./types";
 import type {
   Attachment,
   Conversation,
   Message,
+  ProviderConfig,
   ProviderId,
 } from "./types";
 
@@ -385,7 +386,7 @@ export function useWorkspace({
       projects: current.projects.filter((project) => project.id !== projectId),
     }));
   };
-  const { browseProvider, openProvider, openSettings, updateConfig, toggleConversationConfig, selectModel, loadCatalog, setModelEffort, setReasoning, testConnection } = createModelActions({
+  const { browseProvider, openProvider, openSettings, updateConfig, toggleConversationConfig, selectModel, loadCatalog, setModelEffort, setReasoning, testConnection, testModelAccess } = createModelActions({
     settings, config, effective, view, chat, editingProvider, setEditingProvider, setDrawer, setView,
     session, signal: workspaceSignal, resetProviderForm, saveSettings, updateChat, secrets, setCatalogs,
     credentialRevision, providerObservationSequence, setProviderObservation, keyInput, notify: setNotice,
@@ -582,22 +583,23 @@ export function useWorkspace({
       if (!workspaceSignal.aborted) setNotice("Could not request persistent storage.");
     }
   };
-  let providerStatus = "Provider connection not checked";
-  if (!isConfigured) providerStatus = "Setup needed";
-  else if (
-    providerObservation?.id === config.id &&
-    providerObservation.endpoint === config.endpoint &&
-    providerObservation.model === config.model &&
-    providerObservation.credentialRevision === credentialRevision.current
-  ) {
+  const statusFor = (target: Readonly<ProviderConfig>) => {
     const labels = {
       connecting: "Connecting to provider",
       succeeded: "Last provider request succeeded",
       catalog: "Model list reachable; chat not checked",
       failed: "Last provider request failed",
     };
-    providerStatus = labels[providerObservation.state];
-  }
+    const matches = providerObservation?.id === target.id &&
+      providerObservation.endpoint === target.endpoint &&
+      providerObservation.model === target.model &&
+      providerObservation.credentialRevision === credentialRevision.current;
+    return matches && providerObservation ? labels[providerObservation.state]
+      : !configured(target) ? "Setup needed" : "Provider connection not checked";
+  };
+  const providerStatuses = Object.fromEntries(providerIds.map((provider) =>
+    [provider, statusFor(settings.providers[provider])])) as Record<ProviderId, string>;
+  const providerStatus = statusFor(config);
   const preferences: PreferenceProps = {
     locale,
     theme: settings.theme,
@@ -657,6 +659,7 @@ export function useWorkspace({
     chat,
     config,
     providerStatus,
+    providerStatuses,
     selectedModel,
     isConfigured,
     retrySnapshotFor,
@@ -717,6 +720,7 @@ export function useWorkspace({
     hasVault,
     hasLegacyVault,
     testConnection,
+    testModelAccess,
     usage,
     requestPersistence,
     exportData,

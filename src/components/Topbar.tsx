@@ -213,7 +213,7 @@ export function Topbar({ workspace }: { workspace: Workspace }) {
       : workspace.providerStatus;
 
   return (
-    <header className="topbar">
+    <header className="topbar" data-view={view}>
       <IconButton
         className="desktop-toggle"
         label={t(
