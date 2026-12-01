@@ -220,3 +220,33 @@ export function removeFavoriteModels(
   const keys = new Set(selected.map((row) => modelKey(row.provider, row.id)));
   return rows.filter((row) => !keys.has(modelKey(row.provider, row.id)));
 }
+
+/** Restore removed entries around surviving neighbors without undoing later edits. */
+export function restoreFavoriteModels(
+  current: readonly ModelReference[],
+  before: readonly ModelReference[],
+  removed: readonly ModelReference[],
+): ModelReference[] {
+  const result = [...current];
+  const removedKeys = new Set(removed.map((item) => modelKey(item.provider, item.id)));
+  for (let index = 0; index < before.length; index++) {
+    const item = before[index];
+    const key = modelKey(item.provider, item.id);
+    if (!removedKeys.has(key) || result.some((row) => modelKey(row.provider, row.id) === key)) continue;
+    let position = -1;
+    for (let next = index + 1; next < before.length; next++) {
+      const nextKey = modelKey(before[next].provider, before[next].id);
+      position = result.findIndex((row) => modelKey(row.provider, row.id) === nextKey);
+      if (position >= 0) break;
+    }
+    if (position < 0) {
+      for (let previous = index - 1; previous >= 0; previous--) {
+        const previousKey = modelKey(before[previous].provider, before[previous].id);
+        const found = result.findIndex((row) => modelKey(row.provider, row.id) === previousKey);
+        if (found >= 0) { position = found + 1; break; }
+      }
+    }
+    result.splice(position < 0 ? result.length : position, 0, item);
+  }
+  return result;
+}

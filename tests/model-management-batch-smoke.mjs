@@ -537,19 +537,35 @@ try {
     .getByRole("status")
     .filter({ hasText: "1 favorite removed." })
     .waitFor();
+  const undo = manager.getByRole("button", { name: "Undo removal" });
+  await undo.waitFor();
+  await page.evaluate(() => {
+    const original = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (value, ...rest) {
+      if (this.name === "settings" && value?.favoriteModels?.length === 1) {
+        IDBObjectStore.prototype.put = original;
+        throw new DOMException("Simulated failure", "QuotaExceededError");
+      }
+      return original.call(this, value, ...rest);
+    };
+  });
+  await undo.click();
+  await manager.getByText("Could not restore favorites. Try again.").waitFor();
+  assert.equal(await undo.isEnabled(), true, "failed undo can be retried");
+  await undo.evaluate(el => { el.click(); el.click(); });
+  await dialog.getByRole("status").filter({ hasText: "Favorites restored." }).waitFor();
+  await manager.getByRole("button", { name: "Select favorites", exact: true }).click();
+  await manager.getByRole("checkbox", { name: "Select vendor/only · OpenRouter" }).check();
+  await manager.getByRole("button", { name: "Remove selected favorites" }).click();
+  await confirmation.getByRole("button", { name: "Remove favorites", exact: true }).click();
+  await undo.waitFor();
+  await manager.getByRole("button", { name: "Dismiss" }).click();
   await manager.waitFor({ state: "hidden" });
-  await page.waitForFunction(
-    () => document.activeElement === document.querySelector(".model-search"),
-  );
-  assert.equal(
-    await dialog.getByRole("searchbox", { name: "Search models" }).isVisible(),
-    true,
-    "focus returns after the last saved favorite is removed",
-  );
+  await page.waitForFunction(() => document.activeElement === document.querySelector(".model-search"));
   await dialog.locator(".model-dialog-heading button").click();
-  for (const [language, label, selectText] of [
-    ["zh-CN", "搜索已保存的模型", "选择收藏"],
-    ["ms", "Cari model yang disimpan", "Pilih kegemaran"],
+  for (const [language, label, selectText, undoLabel] of [
+    ["zh-CN", "搜索已保存的模型", "选择收藏", "撤销移除"],
+    ["ms", "Cari model yang disimpan", "Pilih kegemaran", "Buat asal pengalihan"],
   ]) {
     await page.evaluate(
       (language) =>
@@ -593,6 +609,12 @@ try {
       true,
       `batch manager fits ${language}`,
     );
+    await manager.getByRole("button", { name: selectText, exact: true }).click();
+    await manager.locator(".model-batch-checkbox input").check();
+    await manager.locator(".model-batch-toolbar > button").click();
+    await manager.locator(".model-batch-confirm button").last().click();
+    await manager.getByRole("button", { name: undoLabel, exact: true }).waitFor();
+    assert.equal(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), true, `undo fits ${language}`);
     await dialog.locator(".model-dialog-heading button").click();
   }
   console.log(

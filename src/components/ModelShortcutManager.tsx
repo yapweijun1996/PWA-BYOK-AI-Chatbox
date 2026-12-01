@@ -30,6 +30,7 @@ export function ModelShortcutManager({
   onToggleFavorite,
   onMoveFavorite,
   onRemoveFavorites,
+  onRestoreFavorites,
   onRemoveUsage,
   onClearUsage,
   onFrequentSort,
@@ -45,6 +46,10 @@ export function ModelShortcutManager({
   onToggleFavorite: (provider: ProviderId, id: string) => void;
   onMoveFavorite: (provider: ProviderId, id: string, direction: -1 | 1) => void;
   onRemoveFavorites: (selected: ModelReference[]) => Promise<boolean>;
+  onRestoreFavorites: (
+    before: ModelReference[],
+    removed: ModelReference[],
+  ) => Promise<"saved" | "limit" | "failed">;
   onRemoveUsage: (provider: ProviderId, id: string) => void;
   onClearUsage: () => Promise<boolean>;
   onFrequentSort: (value: FrequentModelSort) => void;
@@ -64,6 +69,13 @@ export function ModelShortcutManager({
   const [pendingFavorites, setPendingFavorites] = useState<ModelReference[]>();
   const [batchBusy, setBatchBusy] = useState(false);
   const [batchError, setBatchError] = useState(false);
+  const [undo, setUndo] = useState<{
+    before: ModelReference[];
+    removed: ModelReference[];
+  }>();
+  const [undoError, setUndoError] = useState<"limit" | "failed">();
+  const [undoBusy, setUndoBusy] = useState(false);
+  const undoLock = useRef(false);
   const batchLock = useRef(false);
   const batchCancel = useRef<HTMLButtonElement>(null);
   const batchRemove = useRef<HTMLButtonElement>(null);
@@ -178,10 +190,13 @@ export function ModelShortcutManager({
     batchLock.current = true;
     setBatchBusy(true);
     const confirmed = pendingFavorites;
+    const before = favorites.map(({ provider, id }) => ({ provider, id }));
     void onRemoveFavorites(confirmed)
       .then((saved) => {
         if (!mounted.current) return;
         if (saved) {
+          setUndo({ before, removed: confirmed });
+          setUndoError(undefined);
           focusAfterClear.current = true;
           setPendingFavorites(undefined);
           setBatchError(false);
@@ -204,12 +219,35 @@ export function ModelShortcutManager({
         if (mounted.current) setBatchBusy(false);
       });
   };
+  const restoreFavorites = () => {
+    if (!undo || undoLock.current) return;
+    undoLock.current = true;
+    setUndoBusy(true);
+    setUndoError(undefined);
+    void onRestoreFavorites(undo.before, undo.removed)
+      .then((result) => {
+        if (!mounted.current) return;
+        if (result === "saved") {
+          setUndo(undefined);
+          announce(t("Favorites restored."));
+          requestAnimationFrame(() => managerSummary.current?.focus());
+        } else setUndoError(result);
+      })
+      .catch(() => {
+        if (mounted.current) setUndoError("failed");
+      })
+      .finally(() => {
+        undoLock.current = false;
+        if (mounted.current) setUndoBusy(false);
+      });
+  };
   return (
     <>
       {(favorites.length > 0 ||
         selections.length > 0 ||
         confirmClear ||
         clearing ||
+        undo ||
         pendingFavorites ||
         batchBusy) && (
         <details
@@ -235,6 +273,56 @@ export function ModelShortcutManager({
               <p className="model-manage-mobile-hint">
                 {t("Close management to return to models.")}
               </p>
+              {undo && (
+                <div
+                  className="model-undo-notice"
+                  role="status"
+                  aria-atomic="true"
+                  aria-busy={undoBusy || undefined}
+                >
+                  <p>
+                    {t(
+                      "You can undo the last batch removal until you close the model selector.",
+                    )}
+                  </p>
+                  {undoError && (
+                    <p>
+                      {t(
+                        undoError === "limit"
+                          ? "Cannot restore: remove other favorites first to stay within the 100-model limit."
+                          : "Could not restore favorites. Try again.",
+                      )}
+                    </p>
+                  )}
+                  <div>
+                    <button
+                      type="button"
+                      className="secondary"
+                      disabled={
+                        undoBusy || batchBusy || Boolean(pendingFavorites)
+                      }
+                      onClick={restoreFavorites}
+                    >
+                      {t(undoBusy ? "Restoring…" : "Undo removal")}
+                    </button>
+                    <button
+                      type="button"
+                      className="secondary"
+                      disabled={undoBusy}
+                      onClick={() => {
+                        setUndo(undefined);
+                        requestAnimationFrame(() => {
+                          if (managerSummary.current?.isConnected)
+                            managerSummary.current.focus();
+                          else focusSearch();
+                        });
+                      }}
+                    >
+                      {t("Dismiss")}
+                    </button>
+                  </div>
+                </div>
+              )}
               <div className="model-manage-search">
                 <label htmlFor={reorderHintId + "-search"}>
                   {t("Search saved models")}

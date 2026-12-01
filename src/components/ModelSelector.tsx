@@ -75,6 +75,7 @@ export function ModelSelector({
   onToggleFavorite,
   onMoveFavorite,
   onRemoveFavorites,
+  onRestoreFavorites,
   onRemoveUsage,
   onClearUsage,
   frequentSort,
@@ -98,6 +99,7 @@ export function ModelSelector({
   onToggleFavorite: (provider: ProviderId, id: string) => void;
   onMoveFavorite: (provider: ProviderId, id: string, direction: -1 | 1) => void;
   onRemoveFavorites: (selected: ModelReference[]) => Promise<boolean>;
+  onRestoreFavorites: (before: ModelReference[], removed: ModelReference[]) => Promise<"saved" | "limit" | "failed">;
   onRemoveUsage: (provider: ProviderId, id: string) => void;
   onClearUsage: () => Promise<boolean>;
   frequentSort: FrequentModelSort;
@@ -648,6 +650,7 @@ export function ModelSelector({
                 onToggleFavorite={onToggleFavorite}
                 onMoveFavorite={onMoveFavorite}
                 onRemoveFavorites={onRemoveFavorites}
+                onRestoreFavorites={onRestoreFavorites}
                 onRemoveUsage={onRemoveUsage}
                 onClearUsage={onClearUsage}
                 onFrequentSort={(value) => {

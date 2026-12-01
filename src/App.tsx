@@ -1,5 +1,5 @@
 import type { ProviderId } from "./types";
-import { moveFavorite, removeFavoriteModels, type FrequentModelSort, type ModelReference } from "./model-preferences";
+import { moveFavorite, removeFavoriteModels, restoreFavoriteModels, type FrequentModelSort, type ModelReference } from "./model-preferences";
 import { effortFor, effortOptions } from "./reasoning-effort";
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
@@ -147,6 +147,15 @@ function App({
     void saveSettings((current) => ({ favoriteModels: moveFavorite(current.favoriteModels, provider, id, direction) }));
   };
   const removeSelectedFavorites = (selected: ModelReference[]) => saveSettings((current) => ({ favoriteModels: removeFavoriteModels(current.favoriteModels, selected) }));
+  const restoreSelectedFavorites = async (before: ModelReference[], removed: ModelReference[]): Promise<"saved" | "limit" | "failed"> => {
+    let limit = false;
+    const saved = await saveSettings((current) => {
+      const favoriteModels = restoreFavoriteModels(current.favoriteModels, before, removed);
+      if (favoriteModels.length > 100) { limit = true; return {}; }
+      return { favoriteModels };
+    });
+    return limit ? "limit" : saved ? "saved" : "failed";
+  };
   const removeModelUsage = (provider: ProviderId, id: string) => {
     void saveSettings((current) => ({ modelSelections: current.modelSelections.filter((row) => row.provider !== provider || row.id !== id) }));
   };
@@ -406,6 +415,7 @@ function App({
                     onToggleFavorite={toggleModelFavorite}
                     onMoveFavorite={moveModelFavorite}
                     onRemoveFavorites={removeSelectedFavorites}
+                    onRestoreFavorites={restoreSelectedFavorites}
                     onRemoveUsage={removeModelUsage}
                     onClearUsage={clearModelUsage}
                     frequentSort={settings.frequentModelSort}
@@ -440,7 +450,7 @@ function App({
         {showingSettings && <SettingsView workspace={workspace} virtualExperiment={virtualExperiment} onVirtualExperiment={setVirtualExperiment} />}
       </main>
       {messageAction && messageAction.chatId === chat?.id && (
-        <MessageActionDialog locale={locale} kind={messageAction.kind} current={effective.config} original={messageAction.message.request} branchCount={branchDescendants(chat, messageAction.message.id).size} groups={modelGroups} favorites={settings.favoriteModels} selections={settings.modelSelections} onToggleFavorite={toggleModelFavorite} onMoveFavorite={moveModelFavorite} onRemoveFavorites={removeSelectedFavorites} onRemoveUsage={removeModelUsage} onClearUsage={clearModelUsage} frequentSort={settings.frequentModelSort} onFrequentSort={changeFrequentSort} onLoad={loadCatalog} autoFocusSearch={desktopInput} onSettings={(target) => { closeMessageAction(false); if (target) openProvider(target); else openSettings(); }} snapshotFor={retrySnapshotFor} unavailableReason={retryUnavailableReason} onClose={() => closeMessageAction(true)} onConfirm={(original) => {
+        <MessageActionDialog locale={locale} kind={messageAction.kind} current={effective.config} original={messageAction.message.request} branchCount={branchDescendants(chat, messageAction.message.id).size} groups={modelGroups} favorites={settings.favoriteModels} selections={settings.modelSelections} onToggleFavorite={toggleModelFavorite} onMoveFavorite={moveModelFavorite} onRemoveFavorites={removeSelectedFavorites} onRestoreFavorites={restoreSelectedFavorites} onRemoveUsage={removeModelUsage} onClearUsage={clearModelUsage} frequentSort={settings.frequentModelSort} onFrequentSort={changeFrequentSort} onLoad={loadCatalog} autoFocusSearch={desktopInput} onSettings={(target) => { closeMessageAction(false); if (target) openProvider(target); else openSettings(); }} snapshotFor={retrySnapshotFor} unavailableReason={retryUnavailableReason} onClose={() => closeMessageAction(true)} onConfirm={(original) => {
           const action = messageAction;
           closeMessageAction(false);
           if (action.kind === "retry") { if (retryInProgress.current) return; retryInProgress.current = true; void retry(original, action.message.id).catch(() => setNotice("Something went wrong.")).finally(() => { retryInProgress.current = false; }); }

@@ -4,6 +4,7 @@ import {
   cleanSelections,
   filterSavedModels,
   removeFavoriteModels,
+  restoreFavoriteModels,
   matchesPrice,
   matchesPriceRange,
   parsePriceRange,
@@ -169,6 +170,31 @@ describe("shortcut management and price ranges", () => {
 });
 
 describe("saved model search and batch removal", () => {
+  it("restores removed models in their old order while preserving later edits", () => {
+    const before = ["a", "b", "c", "d"].map((id) => ({
+      provider: "openai" as const,
+      id,
+    }));
+    const external = { provider: "lmstudio" as const, id: "new" };
+    expect(
+      restoreFavoriteModels([before[0], before[3], external], before, [
+        before[1],
+        before[2],
+      ]),
+    ).toEqual([...before, external]);
+    expect(
+      restoreFavoriteModels([before[0], before[2], external], before, [
+        before[1],
+        before[2],
+      ]),
+    ).toEqual([before[0], before[1], before[2], external]);
+    expect(
+      restoreFavoriteModels([external], before, [before[1], before[2]]),
+    ).toEqual([external, before[1], before[2]]);
+    expect(
+      restoreFavoriteModels([before[0], before[3], external], before, []),
+    ).toEqual([before[0], before[3], external]);
+  });
   it("matches IDs, provider labels and loaded names without changing order", () => {
     const models = [
       { provider: "openai" as const, id: "shared" },
