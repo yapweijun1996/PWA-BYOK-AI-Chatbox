@@ -307,6 +307,10 @@ export function ModelSelector({
     if (autoFocusSearch) search.current?.focus();
     else heading.current?.focus();
   }, [open, autoFocusSearch]);
+  const closeModelDialog = () => {
+    dialog.current?.close();
+    setOpen(false);
+  };
   const moveModelFocus = (direction: 1 | -1, current?: HTMLElement) => {
     const buttons = Array.from(
       dialog.current?.querySelectorAll<HTMLButtonElement>(".model-option") ??
@@ -444,7 +448,11 @@ export function ModelSelector({
         id={id}
         ref={dialog}
         aria-labelledby={headingId}
-        onCancel={(event) => event.stopPropagation()}
+        onCancel={(event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          closeModelDialog();
+        }}
         onClose={() => {
           if (dialog.current?.open) return;
           setOpen(false);
@@ -452,7 +460,7 @@ export function ModelSelector({
             trigger.current.focus();
         }}
         onClick={(event) => {
-          if (event.target === event.currentTarget) dialog.current?.close();
+          if (event.target === event.currentTarget) closeModelDialog();
         }}
       >
         {open && (
@@ -465,7 +473,7 @@ export function ModelSelector({
                 className="icon"
                 type="button"
                 aria-label={t("Close model selector")}
-                onClick={() => dialog.current?.close()}
+                onClick={closeModelDialog}
               >
                 <X size={19} aria-hidden="true" />
               </button>
@@ -686,7 +694,7 @@ export function ModelSelector({
                                   onClick={() => {
                                     if (reason) return;
                                     onSelect(entry.provider, option);
-                                    dialog.current?.close();
+                                    closeModelDialog();
                                   }}
                                 >
                                   <span>{compactModelName(option)}</span>
@@ -929,7 +937,7 @@ export function ModelSelector({
                               type="button"
                               onClick={() => {
                                 restoreFocus.current = false;
-                                dialog.current?.close();
+                                closeModelDialog();
                                 onSettings(group.provider);
                               }}
                             >
@@ -996,7 +1004,7 @@ export function ModelSelector({
                               onClick={() => {
                                 if (unavailable) return;
                                 onSelect(group.provider, option);
-                                dialog.current?.close();
+                                closeModelDialog();
                               }}
                               onKeyDown={(event) => {
                                 if (
@@ -1218,7 +1226,7 @@ export function ModelSelector({
               type="button"
               onClick={() => {
                 restoreFocus.current = false;
-                dialog.current?.close();
+                closeModelDialog();
                 onSettings();
               }}
             >
