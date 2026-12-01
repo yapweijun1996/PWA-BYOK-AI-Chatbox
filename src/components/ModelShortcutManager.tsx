@@ -415,6 +415,7 @@ export function ModelShortcutManager({
                             )}
                             <ModelManageIdentity
                               id={item.id}
+                              query={query}
                               name={savedNames.get(key)}
                               description={labels[item.provider]}
                               locale={locale}
@@ -540,6 +541,7 @@ export function ModelShortcutManager({
                         >
                           <ModelManageIdentity
                             id={item.id}
+                            query={query}
                             name={savedNames.get(
                               modelKey(item.provider, item.id),
                             )}

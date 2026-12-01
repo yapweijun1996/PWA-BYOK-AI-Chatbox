@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { ModelPriceRange } from "./ModelPriceRange";
 import { ModelShortcutManager } from "./ModelShortcutManager";
+import { SearchHighlight } from "./SearchHighlight";
 import { translate } from "../i18n";
 import type { Locale } from "../i18n";
 import { compactModelName } from "../model-options";
@@ -823,7 +824,7 @@ export function ModelSelector({
                         <span className="model-group-icon" aria-hidden="true">
                           <Layers2 size={15} />
                         </span>
-                        <h3>{labels[group.provider]}</h3>
+                        <h3><SearchHighlight value={labels[group.provider]} query={query} /></h3>
                         <span className="model-count">
                           <span className="model-count-full" aria-hidden="true">
                             {modelCountLabel}
@@ -1031,9 +1032,9 @@ export function ModelSelector({
                                 <Cpu size={16} />
                               </span>
                               <span className="model-option-content">
-                                <strong>{optionName}</strong>
+                                <strong><SearchHighlight value={optionName} query={query} /></strong>
                                 {optionName !== option.id && (
-                                  <code>{option.id}</code>
+                                  <code><SearchHighlight value={option.id} query={query} /></code>
                                 )}
                                 {unavailable && (
                                   <small

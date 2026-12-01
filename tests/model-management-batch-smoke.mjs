@@ -16,7 +16,7 @@ try {
   });
   const modelIds = Array.from(
     { length: 98 },
-    (_, i) => `vendor/model-${String(i).padStart(3, "0")}`,
+    (_, i) => i === 97 ? `${"vendor/".repeat(8)}tailmarker` : `vendor/model-${String(i).padStart(3, "0")}`,
   );
   let catalogLoads = 0;
   await page.route("https://openrouter.ai/api/v1/models", (route) => {
@@ -115,6 +115,12 @@ try {
   );
   assert.equal(await usage.locator(".model-manage-row").count(), 1);
   await favorites.getByText("Vision Special 001").waitFor();
+  assert.deepEqual(
+    await favorites.locator(".model-manage-row mark").allTextContents(),
+    ["Vision", "Special", "OpenRouter"],
+    "each matching name and provider term is highlighted",
+  );
+  assert.deepEqual(await usage.locator(".model-manage-row mark").allTextContents(), ["Vision", "Special", "OpenRouter"]);
   await manager
     .getByRole("status")
     .filter({ hasText: "1 favorite and 1 usage record match." })
@@ -134,11 +140,21 @@ try {
     .waitFor();
   await search.press("Escape");
   assert.equal(await search.inputValue(), "");
+  assert.equal(await manager.locator("mark").count(), 0, "clearing the query removes highlights");
   assert.equal(
     await dialog.isVisible(),
     true,
     "Escape clears manager search before closing dialog",
   );
+  await search.fill("tailmarker");
+  const longMatch = favorites.locator(".model-identity-preview mark");
+  await longMatch.waitFor();
+  assert.equal(await longMatch.textContent(), "tailmarker");
+  assert.equal(await longMatch.evaluate((el) => {
+    const preview = el.closest(".model-identity-preview");
+    return preview.scrollHeight <= preview.clientHeight;
+  }), true, "matches at the end of long IDs remain visible");
+  await search.fill("");
   assert.match(
     await favorites.locator(".model-manage-row").first().innerText(),
     /model-000/,

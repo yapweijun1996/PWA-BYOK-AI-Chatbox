@@ -1,5 +1,6 @@
 import { labels, providerIds, type ProviderId } from "./types";
 import type { ModelOption } from "./model-options";
+import { normalizeSearch, searchTerms } from "./search-highlight";
 
 export type ModelReference = { provider: ProviderId; id: string };
 export type ModelSelection = ModelReference & {
@@ -203,18 +204,10 @@ export function filterSavedModels<T extends ModelReference>(
   query: string,
   names: ReadonlyMap<string, string>,
 ): T[] {
-  const terms = query
-    .normalize("NFKD")
-    .toLowerCase()
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean);
+  const terms = searchTerms(query);
   if (!terms.length) return [...rows];
   return rows.filter((row) => {
-    const label =
-      `${labels[row.provider]} ${row.provider} ${row.id} ${names.get(modelKey(row.provider, row.id)) ?? ""}`
-        .normalize("NFKD")
-        .toLowerCase();
+    const label = normalizeSearch(`${labels[row.provider]} ${row.provider} ${row.id} ${names.get(modelKey(row.provider, row.id)) ?? ""}`);
     return terms.every((term) => label.includes(term));
   });
 }

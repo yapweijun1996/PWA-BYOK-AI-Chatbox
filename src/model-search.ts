@@ -1,8 +1,8 @@
 import { compactModelName, type ModelOption } from "./model-options";
 import { labels, type ProviderId } from "./types";
+import { normalizeSearch, searchTerms } from "./search-highlight";
 
 export type IndexedModel = { option: ModelOption; searchable: string };
-const normalize = (value: string) => value.normalize("NFKD").toLowerCase();
 
 /** Build once per catalog, rather than normalizing every model on every keystroke. */
 export function indexModels(
@@ -11,7 +11,7 @@ export function indexModels(
 ): IndexedModel[] {
   return options.map((option) => ({
     option,
-    searchable: normalize(
+    searchable: normalizeSearch(
       `${labels[provider]} ${provider} ${compactModelName(option)} ${option.id}`,
     ),
   }));
@@ -21,7 +21,7 @@ export function searchModelIndex(
   index: readonly IndexedModel[],
   query: string,
 ): ModelOption[] {
-  const terms = normalize(query).trim().split(/\s+/).filter(Boolean);
+  const terms = searchTerms(query);
   if (!terms.length) return index.map(({ option }) => option);
   const results: ModelOption[] = [];
   for (const { option, searchable } of index) {

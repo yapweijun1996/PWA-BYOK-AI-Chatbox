@@ -64,7 +64,23 @@ try {
   assert.equal(await search.inputValue(), "special LM studio");
   assert.equal(await local.locator(".model-count .visually-hidden").textContent(), "1 model");
   assert.equal(await local.locator(".model-option").count(), 1);
+  assert.deepEqual(await local.locator("h3 mark").allTextContents(), ["LM", "Studio"]);
+  assert.deepEqual(await local.locator(".model-option strong mark").allTextContents(), ["Special"]);
+  assert.match(await local.locator(".model-option").getAttribute("aria-label"), /Special Choice/);
+  for (const theme of ["light", "dark"]) {
+    const colors = await local.locator(".model-option mark").first().evaluate((element, themeName) => {
+      document.documentElement.dataset.theme = themeName;
+      return { color: getComputedStyle(element).color, background: getComputedStyle(element).backgroundColor };
+    }, theme);
+    assert.ok(new Color(colors.color).contrast(new Color(colors.background), "WCAG21") >= 4.5, `${theme}: highlight contrast`);
+  }
+  await page.evaluate(() => { document.documentElement.dataset.theme = "light"; });
+  await page.emulateMedia({ forcedColors: "active" });
+  const forced = await local.locator(".model-option mark").first().evaluate(element => ({ color: getComputedStyle(element).color, background: getComputedStyle(element).backgroundColor }));
+  assert.ok(new Color(forced.color).contrast(new Color(forced.background), "WCAG21") >= 4.5, "forced-colors highlight contrast");
+  await page.emulateMedia({ forcedColors: "none" });
   await search.fill("");
+  assert.equal(await local.locator("mark").count(), 0);
   assert.equal(await local.locator(".model-option").count(), 30);
   await local.getByRole("button", { name: "Show more models" }).click();
   assert.equal(await local.locator(".model-option").count(), 60);
