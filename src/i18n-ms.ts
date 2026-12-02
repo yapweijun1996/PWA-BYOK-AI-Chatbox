@@ -1,6 +1,17 @@
 import { msExtra } from "./i18n-ms-extra";
 // Browser-local Malay translations. Unknown entries fall back to the English source.
 export const ms: Record<string, string> = {
+  "Network troubleshooting": "Penyelesaian masalah rangkaian",
+  "The browser could not determine the cause. These checks cover common possibilities.": "Pelayar tidak dapat menentukan puncanya. Semakan ini meliputi kemungkinan lazim.",
+  "Confirm LM Studio is running and its server address and port match the settings.": "Pastikan LM Studio sedang berjalan dan alamat serta port pelayan sepadan dengan tetapan.",
+  "On a phone, localhost refers to the phone. Use the computer's reachable network address; both devices often need to be on the same network.": "Pada telefon, localhost merujuk kepada telefon itu sendiri. Gunakan alamat rangkaian komputer yang boleh dicapai; kedua-dua peranti selalunya perlu berada pada rangkaian yang sama.",
+  "Check the server's CORS settings, browser local-network permission, and the computer's firewall.": "Semak tetapan CORS pelayan, kebenaran rangkaian setempat pelayar dan tembok api komputer.",
+  "An HTTPS page may be blocked from accessing an HTTP server. Check browser restrictions and use a supported secure connection when available.": "Halaman HTTPS mungkin disekat daripada mengakses pelayan HTTP. Semak sekatan pelayar dan gunakan sambungan selamat yang disokong apabila tersedia.",
+  "If the server is reachable by other devices, enable authentication and restrict access to trusted networks.": "Jika pelayan boleh dicapai oleh peranti lain, aktifkan pengesahan dan hadkan akses kepada rangkaian yang dipercayai.",
+  "Check your internet connection and whether the provider is available.": "Semak sambungan internet dan sama ada penyedia tersedia.",
+  "Check whether the provider allows requests from this site's origin, including CORS preflight requests.": "Semak sama ada penyedia membenarkan permintaan daripada origin laman ini, termasuk permintaan prapemeriksaan CORS.",
+  "Check browser extensions, VPN, firewall and network policies that may block the request.": "Semak sambungan pelayar, VPN, tembok api dan dasar rangkaian yang mungkin menyekat permintaan.",
+  "A browser network error does not confirm whether the provider received a request; retrying may incur charges.": "Ralat rangkaian pelayar tidak mengesahkan sama ada penyedia menerima permintaan; cubaan semula mungkin dikenakan caj.",
   "Testing connection…": "Menguji sambungan…",
   "Connection diagnostic": "Diagnostik sambungan",
   "Model access diagnostic": "Diagnostik akses model",

@@ -96,3 +96,16 @@ it("does not expose arbitrary diagnostic exception text", async () => {
   expect(deps.notify).not.toHaveBeenCalledWith(expect.stringContaining("secret"));
   expect(report).toHaveBeenCalledWith(expect.objectContaining({message: "Review the error before retrying."}));
 });
+
+it("reports local network guidance only for actual network failures", async () => {
+  const { deps } = setup();
+  deps.config = deps.settings.providers.lmstudio;
+  const { ProviderRequestError } = await import("../src/provider-transport");
+  const report = vi.fn();
+  deps.listModels = async () => { throw new ProviderRequestError("Connection failed. Check LM Studio", "network"); };
+  await createModelActions(deps).testConnection(report);
+  expect(report).toHaveBeenLastCalledWith(expect.objectContaining({ network: "local", state: "error" }));
+  deps.listModels = async () => { throw new ProviderRequestError("Access denied (HTTP 403).", "response"); };
+  await createModelActions(deps).testConnection(report);
+  expect(report).toHaveBeenLastCalledWith(expect.objectContaining({ network: undefined, state: "error" }));
+});

@@ -12,6 +12,17 @@ export function resolveLanguage(
     : preference;
 }
 export const zh: Record<string, string> = {
+  "Network troubleshooting": "网络故障排查",
+  "The browser could not determine the cause. These checks cover common possibilities.": "浏览器无法确定具体原因。以下步骤可检查常见可能性。",
+  "Confirm LM Studio is running and its server address and port match the settings.": "确认 LM Studio 已运行，并且服务器地址和端口与设置一致。",
+  "On a phone, localhost refers to the phone. Use the computer's reachable network address; both devices often need to be on the same network.": "手机上的 localhost 指手机本身。请使用手机可访问的电脑网络地址；两台设备通常需要连接到同一网络。",
+  "Check the server's CORS settings, browser local-network permission, and the computer's firewall.": "检查服务器的 CORS 设置、浏览器本地网络权限以及电脑防火墙。",
+  "An HTTPS page may be blocked from accessing an HTTP server. Check browser restrictions and use a supported secure connection when available.": "HTTPS 页面访问 HTTP 服务器可能被阻止。请检查浏览器限制，并在可用时使用受支持的安全连接。",
+  "If the server is reachable by other devices, enable authentication and restrict access to trusted networks.": "如果其他设备可以访问该服务器，请启用身份验证并将访问限制在可信网络内。",
+  "Check your internet connection and whether the provider is available.": "检查互联网连接以及服务商是否可用。",
+  "Check whether the provider allows requests from this site's origin, including CORS preflight requests.": "检查服务商是否允许来自本站来源的请求，包括 CORS 预检请求。",
+  "Check browser extensions, VPN, firewall and network policies that may block the request.": "检查浏览器扩展、VPN、防火墙和可能阻止请求的网络策略。",
+  "A browser network error does not confirm whether the provider received a request; retrying may incur charges.": "浏览器网络错误无法确认服务商是否收到请求；重试可能产生费用。",
   "Testing connection…": "正在测试连接…",
   "Connection diagnostic": "连接诊断",
   "Model access diagnostic": "模型访问诊断",

@@ -37,4 +37,5 @@ export type DiagnosticResult = {
   kind: "catalog" | "model";
   state: "success" | "error";
   message: string;
+  network?: "local" | "cloud";
 };

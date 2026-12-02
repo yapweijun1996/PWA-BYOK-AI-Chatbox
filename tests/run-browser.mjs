@@ -71,6 +71,7 @@ try {
     "tests/provider-recovery-smoke.mjs",
     "tests/provider-error-guidance-smoke.mjs",
     "tests/provider-settings-refresh-smoke.mjs",
+    "tests/provider-network-guidance-smoke.mjs",
     "tests/model-search-smoke.mjs",
     "tests/model-accessibility-smoke.mjs",
     "tests/model-large-catalog-smoke.mjs",

@@ -4,7 +4,11 @@ import { providerBaseUrl } from "./provider-config";
 import type { ProviderConfig } from "./types";
 
 /** Carries only fixed app-generated messages, never provider response text. */
-export class ProviderRequestError extends Error {}
+export class ProviderRequestError extends Error {
+  constructor(message: string, readonly kind: "network" | "configuration" | "response" = "response") {
+    super(message);
+  }
+}
 
 function headers(
   config: ProviderConfig,
@@ -31,6 +35,12 @@ export async function request(
   secret: string,
   init: RequestInit = {},
 ): Promise<Response> {
+  let base: string;
+  try {
+    base = providerBaseUrl(config);
+  } catch {
+    throw new ProviderRequestError("Enter a valid HTTP(S) endpoint without credentials, query, or fragment.", "configuration");
+  }
   let response: Response;
   try {
     const options: RequestInit & { targetAddressSpace?: string } = {
@@ -39,18 +49,19 @@ export async function request(
     };
     if (
       config.id === "lmstudio" &&
-      new URL(config.endpoint).protocol === "http:"
+      new URL(base).protocol === "http:"
     ) {
-      const host = new URL(config.endpoint).hostname;
+      const host = new URL(base).hostname;
       options.targetAddressSpace = /^(localhost|127\.|\[::1\])/.test(host)
         ? "loopback"
         : "local";
     }
-    response = await fetch(providerBaseUrl(config) + path, options);
+    response = await fetch(base + path, options);
   } catch (error) {
+    init.signal?.throwIfAborted();
     if (error instanceof DOMException && error.name === "AbortError")
       throw error;
-    throw new ProviderRequestError(`Connection failed. ${networkHint(config)}`);
+    throw new ProviderRequestError(`Connection failed. ${networkHint(config)}`, "network");
   }
   if (!response.ok) {
     const hint = config.id === "openai" && path === "/responses"

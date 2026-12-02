@@ -16,6 +16,7 @@ import { settingsSections } from "../settings-sections";
 import type { useWorkspace } from "../use-workspace";
 import { LmStudioAddressEditor } from "./LmStudioAddressEditor";
 import { MemorySettings } from "./MemorySettings";
+import { NetworkTroubleshooting } from "./NetworkTroubleshooting";
 import { PreferenceFields } from "./Preferences";
 
 type SettingsWorkspace = Pick<ReturnType<typeof useWorkspace>, "locale" | "t" | "threads" | "view" | "working" | "processingFiles" | "navigating" | "clearing" | "settings" | "settingsHeading" | "importInput" | "saveSettings" | "remove" | "chat" | "config" | "selectModel" | "setView" | "reasoningLabel" | "setReasoning" | "browseProvider" | "toggleConversationConfig" | "updateConfig" | "models" | "showKey" | "keyInput" | "setKeyInput" | "setShowKey" | "saveKey" | "setSaveKey" | "storeKey" | "deleteKey" | "hasSessionCredential" | "hasVault" | "hasLegacyVault" | "testConnection" | "testModelAccess" | "providerStatuses" | "selectedModel" | "usage" | "requestPersistence" | "exportData" | "exportPlan" | "importFile" | "importPreferences" | "setImportPreferences" | "importPreview" | "importDestination" | "finishImport" | "discardImport" | "clearData" | "preferences">;
@@ -231,6 +232,7 @@ export function SettingsView({ workspace, virtualExperiment, onVirtualExperiment
                     <strong>{t(diagnostic.kind === "catalog" ? "Connection diagnostic" : "Model access diagnostic")}</strong>
                     <p>{translateNotice(locale, diagnostic.message)}</p>
                     {recovery && recovery !== diagnostic.message && recovery !== "Review the error before retrying." && <p>{t(recovery)}</p>}
+                    {diagnostic.network && <NetworkTroubleshooting kind={diagnostic.network} t={t} />}
                   </div>}
                   </section>
                   {config.id === "lmstudio" && (

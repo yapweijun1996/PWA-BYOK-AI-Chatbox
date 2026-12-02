@@ -169,7 +169,7 @@ export function createModelActions({ settings, config, effective, view, chat, ed
           setProviderObservation({ ...observation, state: "failed" });
         const message = e instanceof DOMException && e.name === "TimeoutError" ? "Connection test timed out. Check the network and provider settings before retrying." : errorText(e);
         setNotice(message);
-        report?.({ kind: "catalog", state: "error", message: e instanceof DOMException && e.name === "TimeoutError" || e instanceof ProviderRequestError ? message : replyErrorRecovery(message).guidance });
+        report?.({ kind: "catalog", state: "error", message: e instanceof DOMException && e.name === "TimeoutError" || e instanceof ProviderRequestError ? message : replyErrorRecovery(message).guidance, network: (e instanceof ProviderRequestError && e.kind === "network") || (e instanceof DOMException && e.name === "TimeoutError") ? target.id === "lmstudio" ? "local" : "cloud" : undefined });
       }
     }
   };
@@ -204,7 +204,7 @@ export function createModelActions({ settings, config, effective, view, chat, ed
         : run(signal));
       if (!workspaceSignal.aborted) { const message = "Model access test succeeded."; setNotice(message); report?.({ kind: "model", state: "success", message }); }
     } catch (error) {
-      if (!workspaceSignal.aborted) { const timedOut = error instanceof DOMException && error.name === "TimeoutError"; const message = timedOut ? "Model access test timed out." : errorText(error); setNotice(message); report?.({ kind: "model", state: "error", message: timedOut || error instanceof ProviderRequestError ? message : replyErrorRecovery(message).guidance }); }
+      if (!workspaceSignal.aborted) { const timedOut = error instanceof DOMException && error.name === "TimeoutError"; const message = timedOut ? "Model access test timed out." : errorText(error); setNotice(message); report?.({ kind: "model", state: "error", message: timedOut || error instanceof ProviderRequestError ? message : replyErrorRecovery(message).guidance, network: (error instanceof ProviderRequestError && error.kind === "network") || timedOut ? target.id === "lmstudio" ? "local" : "cloud" : undefined }); }
     }
   };
   return { browseProvider, openProvider, openSettings, updateConfig, toggleConversationConfig, selectModel, loadCatalog, setModelEffort, setReasoning, testConnection, testModelAccess };
