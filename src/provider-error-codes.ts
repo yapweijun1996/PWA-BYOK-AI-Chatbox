@@ -154,6 +154,12 @@ const openrouter: Record<string, Hint> = {
   // 'unmapped' is intentionally not mapped: the upstream cause is unknown.
 };
 const gemini: Record<string, Hint> = {
+  ALREADY_EXISTS: hint("The provider reports a resource conflict. Check the current resource state before retrying.", 409),
+  ABORTED: hint("The provider reports a resource conflict. Check the current resource state before retrying.", 409),
+  OUT_OF_RANGE: hint(invalid, 400),
+  UNIMPLEMENTED: hint("The provider rejected the request. Check the input and request settings.", 501),
+  DATA_LOSS: hint("The provider reports an internal error. Wait before retrying.", 500),
+  UNKNOWN: hint("The provider reports an internal error. Wait before retrying.", 500),
   INVALID_ARGUMENT: hint(invalid, 400),
   FAILED_PRECONDITION: hint(
     "The provider requires an account or request prerequisite. Check project and billing settings before retrying.",

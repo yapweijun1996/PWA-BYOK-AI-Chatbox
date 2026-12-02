@@ -70,3 +70,29 @@ describe("workspace model actions", () => {
     expect(listModels).toHaveBeenCalledWith(provider, "test-secret", deps.signal);
   });
 });
+
+it("times out model discovery and refuses a late catalog result", async () => {
+  vi.useFakeTimers();
+  try {
+    const { deps, getCatalogs } = setup();
+    const gate = Promise.withResolvers<Array<{ id: string }>>();
+    deps.listModels = () => gate.promise;
+    const report = vi.fn();
+    const pending = createModelActions(deps).testConnection(report);
+    await vi.advanceTimersByTimeAsync(15_000);
+    await pending;
+    expect(report).toHaveBeenCalledWith(expect.objectContaining({state: "error", message: expect.stringContaining("timed out")}));
+    gate.resolve([{id: "late"}]);
+    await Promise.resolve(); await Promise.resolve();
+    expect(getCatalogs()).toEqual({});
+  } finally { vi.useRealTimers(); }
+});
+
+it("does not expose arbitrary diagnostic exception text", async () => {
+  const { deps } = setup();
+  deps.listModels = async () => { throw new Error("secret upstream text"); };
+  const report = vi.fn();
+  await createModelActions(deps).testConnection(report);
+  expect(deps.notify).not.toHaveBeenCalledWith(expect.stringContaining("secret"));
+  expect(report).toHaveBeenCalledWith(expect.objectContaining({message: "Review the error before retrying."}));
+});

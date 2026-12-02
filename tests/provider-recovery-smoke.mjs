@@ -62,7 +62,7 @@ try {
     await page.getByRole("button", { name: "Send message" }).click();
     const response = page.locator(".message.assistant").last();
     await response
-      .getByText(`Provider returned HTTP ${status}.`, { exact: true })
+      .getByText(status === 413 ? "The request exceeds the provider's size limit. Shorten the input or remove attachments." : status === 408 ? "The provider timed out while processing the request." : `Provider returned HTTP ${status}.`, { exact: true })
       .waitFor();
     await response.getByText(guidance, { exact: true }).waitFor();
     await response.getByText("Saved locally", { exact: true }).waitFor();

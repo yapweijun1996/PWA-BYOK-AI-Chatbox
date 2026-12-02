@@ -3,6 +3,9 @@ import { providerErrorHint, readProviderError } from "./provider-error-hints";
 import { providerBaseUrl } from "./provider-config";
 import type { ProviderConfig } from "./types";
 
+/** Carries only fixed app-generated messages, never provider response text. */
+export class ProviderRequestError extends Error {}
+
 function headers(
   config: ProviderConfig,
   secret: string,
@@ -47,7 +50,7 @@ export async function request(
   } catch (error) {
     if (error instanceof DOMException && error.name === "AbortError")
       throw error;
-    throw new Error(`Connection failed. ${networkHint(config)}`);
+    throw new ProviderRequestError(`Connection failed. ${networkHint(config)}`);
   }
   if (!response.ok) {
     const hint = config.id === "openai" && path === "/responses"
@@ -56,7 +59,22 @@ export async function request(
         ? providerErrorHint(config.id, await readProviderError(response, init.signal), response.status)
         : undefined;
     init.signal?.throwIfAborted();
-    if (hint) throw new Error(hint);
+    if (hint) throw new ProviderRequestError(hint);
+    // LM Studio exposes an OpenAI-compatible API, but servers may return no
+    // structured error body. Classify only the observed HTTP status.
+    const localStatusHints: Record<number, string> = {
+      408: "The provider timed out while processing the request.",
+      409: "The provider reports a resource conflict. Check the current resource state before retrying.",
+      413: "The request exceeds the provider's size limit. Shorten the input or remove attachments.",
+      415: "The provider rejected the request. Check the input and request settings.",
+      422: "The provider could not process the request. Check input and settings before retrying.",
+      500: "The provider reports an internal error. Wait before retrying.",
+      502: "The provider reports that the service is temporarily unavailable. Wait before retrying.",
+      503: "The provider reports that the service is temporarily unavailable. Wait before retrying.",
+      504: "The provider timed out while processing the request.",
+    };
+    if (config.id === "lmstudio" && Object.hasOwn(localStatusHints, response.status))
+      throw new ProviderRequestError(localStatusHints[response.status]);
     const message =
       response.status === 400 && config.id === "openai" && path === "/responses"
         ? "OpenAI rejected the Responses API request (HTTP 400). Check the model and its supported settings, then retry."
@@ -73,7 +91,7 @@ export async function request(
               : response.status === 429
                 ? "Rate limit or quota exceeded (HTTP 429). Wait or check the provider account."
                 : `Provider returned HTTP ${response.status}.`;
-    throw new Error(message);
+    throw new ProviderRequestError(message);
   }
   return response;
 }

@@ -8,3 +8,7 @@ Provider failures are classified from documented structured fields and, for HTTP
 - **Gemini:** Recognizes selected canonical `error.status` values from generateContent; unsupported or unknown details remain generic.
 
 Use mocked responses in `tests/provider-error-codes.test.ts` and `tests/provider-error-guidance-smoke.mjs` when extending the mapping. Match the active provider, field and documented status; never infer a cause from free-form text, and cover unknown values, streaming and localization.
+
+## Connection diagnostics
+
+Settings provides two explicit checks. **Test connection** loads the model catalog with a 15-second limit; a returned catalog does not establish that the key can generate replies. **Test model access** sends a short `Reply OK.` message to the selected provider and model, stops after the first text, and has a 30-second limit. It may incur charges and does not test other capabilities or models. Results are transient and cleared when the provider, endpoint, model, or key entry changes. Requests are made only when the user initiates a check (opening the model picker can also load its catalog). Network errors may reflect CORS or browser/network policy; the browser cannot reliably distinguish them. LM Studio HTTP statuses are classified without assuming a particular local server error-body format. Gemini canonical status codes follow [Google's canonical error codes](https://cloud.google.com/apis/design/errors); unsupported details stay generic.

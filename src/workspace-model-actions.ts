@@ -1,3 +1,6 @@
+import { ProviderRequestError } from "./provider-transport";
+import { runProviderDiagnostic, type DiagnosticResult } from "./provider-diagnostic";
+import { replyErrorRecovery } from "./reply-error-recovery";
 import { effortFor } from "./reasoning-effort";
 import { credentialFor } from "./credential-destination";
 import type { Credentials } from "./credential-manager";
@@ -27,7 +30,14 @@ type ModelDependencies = {
   keyInput: string; notify: (text: string) => void;
   listModels?: typeof listModelOptions;
 };
-const errorText = (error: unknown) => error instanceof Error ? error.message : "Something went wrong.";
+const errorText = (error: unknown) => {
+  if (error instanceof ProviderRequestError) return error.message;
+  if (error instanceof Error && [
+    "Provider returned an invalid model list.",
+    "The model returned no text. Check the model and provider settings.",
+  ].includes(error.message)) return error.message;
+  return replyErrorRecovery(error instanceof Error ? error.message : undefined).guidance;
+};
 
 export function createModelActions({ settings, config, effective, view, chat, editingProvider, setEditingProvider, setDrawer, setView, session, signal: workspaceSignal, resetProviderForm, saveSettings, updateChat, secrets, setCatalogs, credentialRevision, providerObservationSequence, setProviderObservation, keyInput, notify: setNotice, listModels = listModelOptions }: ModelDependencies) {
   const browseProvider = (provider: ProviderId) => {
@@ -80,14 +90,15 @@ export function createModelActions({ settings, config, effective, view, chat, ed
       },
     }));
   };
-  const loadCatalog = async (provider: ProviderId, keyOverride?: string) => {
+  const loadCatalog = async (provider: ProviderId, keyOverride?: string, signal: AbortSignal = workspaceSignal) => {
     const target = settings.providers[provider];
     workspaceSignal.throwIfAborted();
     const options = await listModels(
       target,
       keyOverride || credentialFor(target, secrets[provider]),
-      workspaceSignal,
+      signal,
     );
+    signal.throwIfAborted();
     workspaceSignal.throwIfAborted();
     setCatalogs((current) => ({
       ...current,
@@ -119,7 +130,7 @@ export function createModelActions({ settings, config, effective, view, chat, ed
       setConversationConfig(profileOverride({ ...config, ...patch }));
     else void updateConfig(patch);
   };
-  const testConnection = async () => {
+  const testConnection = async (report?: (result: DiagnosticResult) => void) => {
     if (workspaceSignal.aborted) return;
     const target = settings.providers[config.id];
     const observation = {
@@ -137,18 +148,18 @@ export function createModelActions({ settings, config, effective, view, chat, ed
       setNotice("Connecting…");
       if (usesCurrentCredential)
         setProviderObservation({ ...observation, state: "connecting" });
-      const result = await loadCatalog(config.id, keyInput);
+      const result = await runProviderDiagnostic(workspaceSignal, 15_000, (signal) => loadCatalog(config.id, keyInput, signal));
       if (workspaceSignal.aborted) return;
       if (
         usesCurrentCredential &&
         observationSequence === providerObservationSequence.current
       )
         setProviderObservation({ ...observation, state: "catalog" });
-      setNotice(
-        result.length
-          ? `Model list loaded (${result.length}). This does not verify your key or chat access. Select one or enter its ID.`
-          : "Model list loaded but no models were listed. This does not verify your key or chat access; enter a model ID manually.",
-      );
+      const message = result.length
+        ? `Model list loaded (${result.length}). This does not verify your key or chat access. Select one or enter its ID.`
+        : "Model list loaded but no models were listed. This does not verify your key or chat access; enter a model ID manually.";
+      setNotice(message);
+      report?.({ kind: "catalog", state: "success", message });
     } catch (e) {
       if (!workspaceSignal.aborted) {
         if (
@@ -156,47 +167,44 @@ export function createModelActions({ settings, config, effective, view, chat, ed
           observationSequence === providerObservationSequence.current
         )
           setProviderObservation({ ...observation, state: "failed" });
-        setNotice(errorText(e));
+        const message = e instanceof DOMException && e.name === "TimeoutError" ? "Connection test timed out. Check the network and provider settings before retrying." : errorText(e);
+        setNotice(message);
+        report?.({ kind: "catalog", state: "error", message: e instanceof DOMException && e.name === "TimeoutError" || e instanceof ProviderRequestError ? message : replyErrorRecovery(message).guidance });
       }
     }
   };
-  const testModelAccess = async () => {
+  const testModelAccess = async (report?: (result: DiagnosticResult) => void) => {
     if (workspaceSignal.aborted) return;
     const target = settings.providers[config.id];
     const secret = keyInput || credentialFor(target, secrets[target.id]);
-    if (!target.model.trim()) { setNotice("Choose a model before testing access."); return; }
-    if (target.id !== "lmstudio" && !secret) { setNotice("Enter a key or token first."); return; }
-    const controller = new AbortController();
-    const abort = () => controller.abort();
-    workspaceSignal.addEventListener("abort", abort, { once: true });
-    const timeout = setTimeout(abort, 30_000);
+    if (!target.model.trim()) { const message = "Choose a model before testing access."; setNotice(message); report?.({ kind: "model", state: "error", message }); return; }
+    if (target.id !== "lmstudio" && !secret) { const message = "Enter a key or token first."; setNotice(message); report?.({ kind: "model", state: "error", message }); return; }
     const usesCurrentCredential = !keyInput || keyInput === credentialFor(target, secrets[target.id]);
-    const run = async () => {
+    const run = async (signal: AbortSignal) => {
       let received = false;
       const probe = new AbortController();
       const cancelProbe = () => probe.abort();
-      controller.signal.addEventListener("abort", cancelProbe, { once: true });
+      signal.addEventListener("abort", cancelProbe, { once: true });
       try {
         await streamChat(target, secret, [{ id: "access-test", role: "user", content: "Reply OK.", createdAt: Date.now() }], probe.signal, (text) => {
           if (text.trim()) { received = true; probe.abort(); }
         });
       } catch (error) {
-        if (!received || controller.signal.aborted) throw error;
+        if (!received || signal.aborted) throw error;
       } finally {
-        controller.signal.removeEventListener("abort", cancelProbe);
+        signal.removeEventListener("abort", cancelProbe);
       }
+      signal.throwIfAborted();
       if (!received) throw new Error("The model returned no text. Check the model and provider settings.");
     };
     try {
       setNotice("Testing model access…");
-      if (usesCurrentCredential) await observeProviderRound(target, credentialRevision.current, controller.signal, providerObservationSequence, setProviderObservation, run);
-      else await run();
-      if (!workspaceSignal.aborted) setNotice("Model access test succeeded.");
+      await runProviderDiagnostic(workspaceSignal, 30_000, (signal) => usesCurrentCredential
+        ? observeProviderRound(target, credentialRevision.current, signal, providerObservationSequence, setProviderObservation, () => run(signal))
+        : run(signal));
+      if (!workspaceSignal.aborted) { const message = "Model access test succeeded."; setNotice(message); report?.({ kind: "model", state: "success", message }); }
     } catch (error) {
-      if (!workspaceSignal.aborted) setNotice(controller.signal.aborted ? "Model access test timed out." : errorText(error));
-    } finally {
-      clearTimeout(timeout);
-      workspaceSignal.removeEventListener("abort", abort);
+      if (!workspaceSignal.aborted) { const timedOut = error instanceof DOMException && error.name === "TimeoutError"; const message = timedOut ? "Model access test timed out." : errorText(error); setNotice(message); report?.({ kind: "model", state: "error", message: timedOut || error instanceof ProviderRequestError ? message : replyErrorRecovery(message).guidance }); }
     }
   };
   return { browseProvider, openProvider, openSettings, updateConfig, toggleConversationConfig, selectModel, loadCatalog, setModelEffort, setReasoning, testConnection, testModelAccess };

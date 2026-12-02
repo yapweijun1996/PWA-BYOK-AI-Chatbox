@@ -1,6 +1,12 @@
 import { msExtra } from "./i18n-ms-extra";
 // Browser-local Malay translations. Unknown entries fall back to the English source.
 export const ms: Record<string, string> = {
+  "Testing connection…": "Menguji sambungan…",
+  "Connection diagnostic": "Diagnostik sambungan",
+  "Model access diagnostic": "Diagnostik akses model",
+  "The model catalog responded. Chat access is not verified.": "Katalog model memberikan respons. Akses sembang belum disahkan.",
+  "The model returned a reply during this test.": "Model memberikan jawapan semasa ujian ini.",
+  "Connection test timed out. Check the network and provider settings before retrying.": "Ujian sambungan tamat masa. Semak rangkaian dan tetapan penyedia sebelum mencuba semula.",
   "OpenAI reports the prepaid credit balance is exhausted. Add credits before retrying.": "Baki prabayar OpenAI telah habis. Tambah kredit sebelum mencuba semula.",
   "OpenAI reports the organization spend limit was reached. Check the organization limit before retrying.": "Had perbelanjaan organisasi OpenAI telah dicapai. Semak had organisasi sebelum mencuba semula.",
   "OpenAI reports the project spend limit was reached. Check the project limit before retrying.": "Had perbelanjaan projek OpenAI telah dicapai. Semak had projek sebelum mencuba semula.",

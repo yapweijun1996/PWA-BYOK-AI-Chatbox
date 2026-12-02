@@ -101,9 +101,15 @@ try {
     await card.getByLabel("This model supports image input").isChecked(),
     true,
   );
+  await card.getByRole("button", { name: "Test connection", exact: true }).evaluate(el => { el.click(); el.click(); });
+  const diagnostic = card.locator(".provider-diagnostic");
+  await diagnostic.getByText("The model catalog responded. Chat access is not verified.").waitFor();
+  assert.equal(calls, 2, "duplicate connection clicks issue one catalog request");
+  assert.equal(probes.length, 0, "catalog check does not send a model request");
   await card.getByText("Testing model access sends a short message and may incur provider charges.").waitFor();
   await card.getByRole("button", { name: "Test model access", exact: true }).evaluate(el => { el.click(); el.click(); });
   await card.getByText("Last provider request succeeded", { exact: true }).waitFor();
+  await diagnostic.getByText("The model returned a reply during this test.").waitFor();
   assert.equal(probes.length, 1, "duplicate clicks run only one probe");
   assert.equal(probes[0].model, "vendor/vision");
   assert.deepEqual(probes[0].messages.map(message => message.content), ["Reply OK."], "the probe does not send conversation history");
@@ -112,6 +118,9 @@ try {
   await card
     .getByText("Last provider request failed", { exact: true })
     .waitFor();
+  await diagnostic.getByText("Provider returned HTTP 500.").waitFor();
+  await diagnostic.getByText("Wait a moment before retrying; the provider may be temporarily unavailable.").waitFor();
+  assert.equal(await diagnostic.getByText("failure").count(), 0, "upstream body is never shown");
   for (const theme of ["light", "dark"]) {
     const colors = await card.locator(".provider-connection-status").evaluate((element, value) => {
       document.documentElement.dataset.theme = value;
@@ -135,6 +144,9 @@ try {
     true,
     "mobile provider card fits",
   );
+  await page.getByRole("button", { name: "OpenAI", exact: true }).click();
+  assert.equal(await page.locator(".provider-diagnostic").count(), 0, "diagnostic is cleared when changing provider");
+  await page.getByRole("button", { name: "OpenRouter", exact: true }).click();
   await card.getByRole("button", { name: "Remove session key" }).click();
   await card.getByText("Setup needed", { exact: true }).waitFor();
   console.log(

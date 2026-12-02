@@ -12,6 +12,12 @@ export function resolveLanguage(
     : preference;
 }
 export const zh: Record<string, string> = {
+  "Testing connection…": "正在测试连接…",
+  "Connection diagnostic": "连接诊断",
+  "Model access diagnostic": "模型访问诊断",
+  "The model catalog responded. Chat access is not verified.": "模型目录已响应，尚未验证聊天访问权限。",
+  "The model returned a reply during this test.": "模型在此次测试中返回了回复。",
+  "Connection test timed out. Check the network and provider settings before retrying.": "连接测试超时，请检查网络和服务商设置后重试。",
   "OpenAI reports the prepaid credit balance is exhausted. Add credits before retrying.": "OpenAI 预付余额已用完，请充值后重试。",
   "OpenAI reports the organization spend limit was reached. Check the organization limit before retrying.": "OpenAI 组织支出已达到上限，请检查组织限额后重试。",
   "OpenAI reports the project spend limit was reached. Check the project limit before retrying.": "OpenAI 项目支出已达到上限，请检查项目限额后重试。",

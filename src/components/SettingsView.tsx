@@ -1,5 +1,7 @@
 import { ArrowLeft, Download, Upload, Trash2 } from "lucide-react";
-import { useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import type { DiagnosticResult } from "../provider-diagnostic";
+import { replyErrorRecovery } from "../reply-error-recovery";
 import { storage } from "../storage";
 import { ProviderMark } from "./ProviderMark";
 import { ProviderModelPicker } from "./ProviderModelPicker";
@@ -19,8 +21,33 @@ import { PreferenceFields } from "./Preferences";
 type SettingsWorkspace = Pick<ReturnType<typeof useWorkspace>, "locale" | "t" | "threads" | "view" | "working" | "processingFiles" | "navigating" | "clearing" | "settings" | "settingsHeading" | "importInput" | "saveSettings" | "remove" | "chat" | "config" | "selectModel" | "setView" | "reasoningLabel" | "setReasoning" | "browseProvider" | "toggleConversationConfig" | "updateConfig" | "models" | "showKey" | "keyInput" | "setKeyInput" | "setShowKey" | "saveKey" | "setSaveKey" | "storeKey" | "deleteKey" | "hasSessionCredential" | "hasVault" | "hasLegacyVault" | "testConnection" | "testModelAccess" | "providerStatuses" | "selectedModel" | "usage" | "requestPersistence" | "exportData" | "exportPlan" | "importFile" | "importPreferences" | "setImportPreferences" | "importPreview" | "importDestination" | "finishImport" | "discardImport" | "clearData" | "preferences">;
 export function SettingsView({ workspace, virtualExperiment, onVirtualExperiment }: { workspace: SettingsWorkspace; virtualExperiment: boolean; onVirtualExperiment: (value: boolean) => void }) {
   const { locale, t, threads, view, working, processingFiles, navigating, clearing, settings, settingsHeading, importInput, saveSettings, remove, chat, config, selectModel, setView, reasoningLabel, setReasoning, browseProvider, toggleConversationConfig, updateConfig, models, showKey, keyInput, setKeyInput, setShowKey, saveKey, setSaveKey, storeKey, deleteKey, hasSessionCredential, hasVault, hasLegacyVault, testConnection, testModelAccess, providerStatuses, selectedModel, usage, requestPersistence, exportData, exportPlan, importFile, importPreferences, setImportPreferences, importPreview, importDestination, finishImport, discardImport, clearData, preferences } = workspace;
-  const [testingModel, setTestingModel] = useState(false);
-  const testingModelRef = useRef(false);
+  const [testing, setTesting] = useState<"catalog" | "model">();
+  const [diagnosticState, setDiagnostic] = useState<(DiagnosticResult & { provider: string; endpoint: string; model: string })>();
+  const diagnostic = diagnosticState?.provider === config.id && diagnosticState.endpoint === config.endpoint && diagnosticState.model === config.model ? diagnosticState : undefined;
+  const testingRef = useRef(false);
+  const diagnosticRevision = useRef(0);
+  useEffect(() => {
+    diagnosticRevision.current += 1;
+    setDiagnostic(undefined);
+    return () => { diagnosticRevision.current += 1; };
+  }, [config.id, config.endpoint, config.model, keyInput, hasSessionCredential]);
+  const runTest = async (kind: "catalog" | "model") => {
+    if (testingRef.current) return;
+    testingRef.current = true;
+    setTesting(kind);
+    setDiagnostic(undefined);
+    const revision = diagnosticRevision.current;
+    try {
+      await (kind === "catalog" ? testConnection : testModelAccess)((result) => {
+        if (revision !== diagnosticRevision.current) return;
+        setDiagnostic({ ...result, provider: config.id, endpoint: config.endpoint, model: config.model, message: result.state === "success" ? kind === "catalog" ? "The model catalog responded. Chat access is not verified." : "The model returned a reply during this test." : result.message });
+      });
+    } finally {
+      testingRef.current = false;
+      setTesting(undefined);
+    }
+  };
+  const recovery = diagnostic?.state === "error" ? replyErrorRecovery(diagnostic.message).guidance : undefined;
   const write = useSyncExternalStore(storage.subscribeWrites, storage.getWriteStatus);
   return (
           <section
@@ -182,14 +209,11 @@ export function SettingsView({ workspace, virtualExperiment, onVirtualExperiment
                         </button>
                       </>
                     )}
-                    <button
-                      className="secondary"
-                      onClick={() => void testConnection()}
-                    >
-                      {t("Test connection")}
+                    <button className="secondary" type="button" disabled={Boolean(testing)} onClick={() => void runTest("catalog")}>
+                      {t(testing === "catalog" ? "Testing connection…" : "Test connection")}
                     </button>
-                    <button className="secondary" type="button" disabled={testingModel} onClick={() => { if (testingModelRef.current) return; testingModelRef.current = true; setTestingModel(true); void testModelAccess().finally(() => { testingModelRef.current = false; setTestingModel(false); }); }}>
-                      {t(testingModel ? "Testing model access…" : "Test model access")}
+                    <button className="secondary" type="button" disabled={Boolean(testing)} onClick={() => void runTest("model")}>
+                      {t(testing === "model" ? "Testing model access…" : "Test model access")}
                     </button>
                   </div>
                   <p className="hint">
@@ -203,6 +227,11 @@ export function SettingsView({ workspace, virtualExperiment, onVirtualExperiment
                     )}
                   </p>
                   <p className="hint">{t("Testing model access sends a short message and may incur provider charges.")}</p>
+                  {diagnostic && <div className="provider-diagnostic" role="status" data-state={diagnostic.state}>
+                    <strong>{t(diagnostic.kind === "catalog" ? "Connection diagnostic" : "Model access diagnostic")}</strong>
+                    <p>{translateNotice(locale, diagnostic.message)}</p>
+                    {recovery && recovery !== diagnostic.message && recovery !== "Review the error before retrying." && <p>{t(recovery)}</p>}
+                  </div>}
                   </section>
                   {config.id === "lmstudio" && (
                     <>
@@ -246,7 +275,7 @@ export function SettingsView({ workspace, virtualExperiment, onVirtualExperiment
                       placeholder={t("Enter a model ID or test connection")}
                     />
                   </label>
-                  <ProviderModelPicker key={config.id} provider={config.id} models={models} onSelect={model => selectModel(config.id, model)} onLoad={testConnection} autoLoad={!keyInput && (hasSessionCredential || config.id === "lmstudio")} t={t} />
+                  <ProviderModelPicker key={config.id} provider={config.id} models={models} onSelect={model => selectModel(config.id, model)} onLoad={() => runTest("catalog")} autoLoad={!keyInput && (hasSessionCredential || config.id === "lmstudio")} t={t} />
                   </div>
                   <div className="provider-capability-section">
                   <label className="field">

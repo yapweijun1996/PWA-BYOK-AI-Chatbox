@@ -234,12 +234,12 @@ try {
   await page.getByRole("button", { name: "Send message" }).click();
   await errorWrite.held();
   await page.getByText("Response failed").waitFor();
-  await page.locator(".response-error").getByText("Provider returned HTTP 503.").waitFor();
+  await page.locator(".response-error").getByText("The provider reports that the service is temporarily unavailable. Wait before retrying.").waitFor();
   assert.equal(await page.locator(".message.assistant").last().getByRole("button", { name: "Retry", exact: true }).count(), 0);
   await errorWrite.release("commit");
   await page.getByText("Saved locally").last().waitFor();
   await page.reload();
-  await page.locator(".response-error").getByText("Provider returned HTTP 503.").waitFor();
+  await page.locator(".response-error").getByText("The provider reports that the service is temporarily unavailable. Wait before retrying.").waitFor();
   await page.getByRole("button", { name: "Retry", exact: true }).last().click();
   await page.getByRole("dialog", { name: "Retry reply?" }).getByText("Current model", { exact: true }).waitFor();
   await page.getByRole("dialog", { name: "Retry reply?" }).getByRole("button", { name: "Retry reply", exact: true }).click();

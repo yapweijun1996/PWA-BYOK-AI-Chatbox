@@ -87,7 +87,7 @@ try {
   assert.match(await retry.getByText("Original model", { exact: true }).locator("..").innerText(), /other-model/);
   await retry.getByRole("button", { name: "Retry reply", exact: true }).click();
   await page.getByText("Response failed", { exact: true }).waitFor();
-  await page.getByText("Provider returned HTTP 503.", { exact: false }).waitFor();
+  await page.getByText("The provider reports that the service is temporarily unavailable. Wait before retrying.", { exact: false }).waitFor();
   await page.getByText("Wait a moment before retrying; the provider may be temporarily unavailable.").waitFor();
   await page.getByText("Saved locally", { exact: true }).last().waitFor();
   await page.getByRole("button", { name: "View previous version" }).click();
@@ -104,7 +104,7 @@ try {
   await page.getByRole("heading", { name: "LM Studio", exact: true }).waitFor();
   await page.getByRole("button", { name: "Back to chat" }).click();
   await page.getByRole("button", { name: "View previous version" }).click();
-  await page.getByText("Provider returned HTTP 503.", { exact: false }).waitFor();
+  await page.getByText("The provider reports that the service is temporarily unavailable. Wait before retrying.", { exact: false }).waitFor();
   await page.getByRole("button", { name: "View previous version" }).click();
   await page.getByText("Answer 2", { exact: true }).waitFor();
   await page.getByRole("button", { name: "Previous version" }).click();
