@@ -1,4 +1,5 @@
 import type { ProviderId } from "./types";
+import { documentedProviderError } from "./provider-error-codes";
 
 /** Only fixed, documented error codes are translated; server-provided prose is never displayed. */
 const hints: Record<string, { message: string; statuses: readonly number[] }> =
@@ -105,6 +106,8 @@ export function providerErrorHint(
   const outer = record(value),
     error = record(outer?.error) ?? outer;
   if (!error) return undefined;
+  const documented = documentedProviderError(provider, error, status);
+  if (documented) return documented;
   const code = error.code;
   const lookup = (table: typeof hints, key: unknown) => {
     if (typeof key !== "string" || !Object.hasOwn(table, key)) return undefined;
@@ -134,16 +137,55 @@ export function providerErrorHint(
             422: "Provider returned HTTP 422.",
             429: "Rate limit or quota exceeded (HTTP 429). Wait or check the provider account.",
             500: "Provider returned HTTP 500.",
+            502: "Provider returned HTTP 502.",
             503: "Provider returned HTTP 503.",
+            504: "Provider returned HTTP 504.",
+            524: "Provider returned HTTP 524.",
+            529: "Provider returned HTTP 529.",
           } as Record<number, string>
         )[code]
       : undefined;
-  return (
+  const message =
     recognized ??
     numeric ??
     (provider === "anthropic" ? lookup(anthropic, error.type) : undefined) ??
-    (provider === "gemini" ? lookup(gemini, error.status) : undefined)
-  );
+    (provider === "gemini" ? lookup(gemini, error.status) : undefined);
+  // SSE arrives over HTTP 200. Its embedded code is not the HTTP response status.
+  const streaming: Record<string, string> = {
+    "Provider returned HTTP 400.":
+      "The provider rejected the request. Check the input and request settings.",
+    "Authentication failed (HTTP 401). Check this provider's key or token.":
+      "The provider rejected the API key or token. Check the provider settings.",
+    "Payment or credit limit reached (HTTP 402). Check the provider account and key limits.":
+      "The provider reports a billing or payment problem. Check the provider account's payment details.",
+    "Access denied (HTTP 403). Check the provider's account permissions and model access.":
+      "The provider denied access. Check permissions or account restrictions.",
+    "Model or endpoint not found (HTTP 404). Check the provider, model ID, and server address.":
+      "The provider could not find the requested resource. Check the model and provider settings.",
+    "Provider returned HTTP 408.":
+      "The provider timed out while processing the request.",
+    "Provider returned HTTP 413.":
+      "The request exceeds the provider's size limit. Shorten the input or remove attachments.",
+    "Provider returned HTTP 422.":
+      "The provider could not process the request. Check input and settings before retrying.",
+    "Rate limit or quota exceeded (HTTP 429). Wait or check the provider account.":
+      "The provider reports a rate limit. Wait before retrying and check account limits.",
+    "Provider returned HTTP 500.":
+      "The provider reports an internal error. Wait before retrying.",
+    "Provider returned HTTP 502.":
+      "The provider reports that the service is temporarily unavailable. Wait before retrying.",
+    "Provider returned HTTP 503.":
+      "The provider reports that the service is temporarily unavailable. Wait before retrying.",
+    "Provider returned HTTP 504.":
+      "The provider timed out while processing the request.",
+    "Provider returned HTTP 524.":
+      "The provider timed out while processing the request.",
+    "Provider returned HTTP 529.":
+      "The provider reports it is overloaded. Wait before retrying.",
+  };
+  return status === undefined && message && Object.hasOwn(streaming, message)
+    ? streaming[message]
+    : message;
 }
 
 /** Read at most 16 KiB for two seconds; discard malformed and oversized bodies. */

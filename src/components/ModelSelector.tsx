@@ -99,7 +99,10 @@ export function ModelSelector({
   onToggleFavorite: (provider: ProviderId, id: string) => void;
   onMoveFavorite: (provider: ProviderId, id: string, direction: -1 | 1) => void;
   onRemoveFavorites: (selected: ModelReference[]) => Promise<boolean>;
-  onRestoreFavorites: (before: ModelReference[], removed: ModelReference[]) => Promise<"saved" | "limit" | "failed">;
+  onRestoreFavorites: (
+    before: ModelReference[],
+    removed: ModelReference[],
+  ) => Promise<"saved" | "limit" | "failed">;
   onRemoveUsage: (provider: ProviderId, id: string) => void;
   onClearUsage: () => Promise<boolean>;
   frequentSort: FrequentModelSort;
@@ -376,17 +379,44 @@ export function ModelSelector({
     } catch (error) {
       if (!mounted.current) return;
       const raw = error instanceof Error ? error.message : "";
-      const message = raw.startsWith("Authentication failed (HTTP 401).")
-        ? "Authentication failed. Check this provider’s API key."
-        : raw.startsWith("Access denied (HTTP 403).")
-          ? "Access denied. Check this provider’s account permissions."
-          : raw.startsWith("Rate limit or quota exceeded (HTTP 429).")
-            ? "Rate limit or quota exceeded. Wait or check this provider’s account."
-            : raw === "The provider reports insufficient quota or credits. Check billing and usage limits before retrying." || raw === "Payment or credit limit reached (HTTP 402). Check the provider account and key limits."
-              ? "Check the provider account's credits and quota before retrying."
-              : raw === "Provider returned HTTP 529." || raw === "The provider reports it is overloaded. Wait before retrying."
-                ? "The provider may be overloaded. Wait a moment before retrying."
-            : "Could not load models. Check the connection and provider settings.";
+      const message =
+        raw.startsWith("Authentication failed (HTTP 401).") ||
+        raw ===
+          "The provider rejected the API key or token. Check the provider settings."
+          ? "Authentication failed. Check this provider’s API key."
+          : raw.startsWith("Access denied (HTTP 403).") ||
+              raw ===
+                "The provider denied access. Check permissions or account restrictions."
+            ? "Access denied. Check this provider’s account permissions."
+            : raw.startsWith("Rate limit or quota exceeded (HTTP 429).") ||
+                raw ===
+                  "The provider reports a rate limit. Wait before retrying and check account limits." ||
+                raw ===
+                  "OpenAI asks you to slow down. Reduce the request rate and wait before retrying."
+              ? "Rate limit or quota exceeded. Wait or check this provider’s account."
+              : raw.startsWith("OpenAI reports the prepaid credit balance") ||
+                  raw.startsWith(
+                    "OpenAI reports the organization spend limit",
+                  ) ||
+                  raw.startsWith("OpenAI reports the project spend limit") ||
+                  raw.startsWith(
+                    "OpenAI reports the organization usage limit",
+                  ) ||
+                  raw.startsWith(
+                    "Anthropic reports an organization or workspace spend limit",
+                  ) ||
+                  raw ===
+                    "The provider reports a billing or payment problem. Check the provider account's payment details." ||
+                  raw ===
+                    "The provider reports insufficient quota or credits. Check billing and usage limits before retrying." ||
+                  raw ===
+                    "Payment or credit limit reached (HTTP 402). Check the provider account and key limits."
+                ? "Check the provider account's credits and quota before retrying."
+                : raw === "Provider returned HTTP 529." ||
+                    raw ===
+                      "The provider reports it is overloaded. Wait before retrying."
+                  ? "The provider may be overloaded. Wait a moment before retrying."
+                  : "Could not load models. Check the connection and provider settings.";
       setFeedback((current) => ({
         ...current,
         [id]: { status: "error", message, endpoint },
@@ -831,7 +861,12 @@ export function ModelSelector({
                         <span className="model-group-icon" aria-hidden="true">
                           <Layers2 size={15} />
                         </span>
-                        <h3><SearchHighlight value={labels[group.provider]} query={query} /></h3>
+                        <h3>
+                          <SearchHighlight
+                            value={labels[group.provider]}
+                            query={query}
+                          />
+                        </h3>
                         <span className="model-count">
                           <span className="model-count-full" aria-hidden="true">
                             {modelCountLabel}
@@ -1039,9 +1074,19 @@ export function ModelSelector({
                                 <Cpu size={16} />
                               </span>
                               <span className="model-option-content">
-                                <strong><SearchHighlight value={optionName} query={query} /></strong>
+                                <strong>
+                                  <SearchHighlight
+                                    value={optionName}
+                                    query={query}
+                                  />
+                                </strong>
                                 {optionName !== option.id && (
-                                  <code><SearchHighlight value={option.id} query={query} /></code>
+                                  <code>
+                                    <SearchHighlight
+                                      value={option.id}
+                                      query={query}
+                                    />
+                                  </code>
                                 )}
                                 {unavailable && (
                                   <small

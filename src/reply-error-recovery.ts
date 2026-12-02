@@ -5,6 +5,116 @@ export function replyErrorRecovery(error?: string): {
   chooseModel?: boolean;
 } {
   const text = error ?? "";
+  // Classification is limited to fixed app-generated messages, never provider prose.
+  const groups: Array<[string[], string, boolean, boolean?]> = [
+    [
+      [
+        "OpenAI reports the prepaid credit balance is exhausted. Add credits before retrying.",
+        "OpenAI reports the organization spend limit was reached. Check the organization limit before retrying.",
+        "OpenAI reports the project spend limit was reached. Check the project limit before retrying.",
+        "OpenAI reports the organization usage limit was reached. Check the usage limit before retrying.",
+        "Anthropic reports an organization or workspace spend limit was reached. Check the account's limits before retrying.",
+        "The provider reports a billing or payment problem. Check the provider account's payment details.",
+      ],
+      "Check the provider account's credits and quota before retrying.",
+      false,
+    ],
+    [
+      [
+        "OpenAI asks you to slow down. Reduce the request rate and wait before retrying.",
+        "The provider reports a rate limit. Wait before retrying and check account limits.",
+      ],
+      "Wait before retrying and check the provider's rate limits and quota.",
+      false,
+    ],
+    [
+      ["The provider timed out while processing the request."],
+      "The response may have timed out or been interrupted. Check the connection before retrying.",
+      false,
+    ],
+    [
+      [
+        "The provider reports that the service is temporarily unavailable. Wait before retrying.",
+        "The provider reports an internal error. Wait before retrying.",
+      ],
+      "Wait a moment before retrying; the provider may be temporarily unavailable.",
+      false,
+    ],
+    [
+      [
+        "The provider rejected the request. Check the input and request settings.",
+        "The provider rejected the request. Check request settings and account limits.",
+        "The provider could not process the request. Check input and settings before retrying.",
+        "The provider reports a request precondition failed. Review the request and provider settings before retrying.",
+      ],
+      "Check the provider, model and request settings, or choose another model.",
+      true,
+      true,
+    ],
+    [
+      [
+        "The provider could not find the requested resource. Check the model and provider settings.",
+      ],
+      "Check the provider settings before retrying.",
+      true,
+      true,
+    ],
+    [
+      [
+        "The provider rejected the API key or token. Check the provider settings.",
+        "The provider denied access. Check permissions or account restrictions.",
+        "The provider requires an account or request prerequisite. Check project and billing settings before retrying.",
+        "The provider reports a resource conflict. Check the current resource state before retrying.",
+      ],
+      "Check the provider settings before retrying.",
+      true,
+    ],
+    [
+      [
+        "The request exceeds the provider's size limit. Shorten the input or remove attachments.",
+        "The provider reports an input field is too long. Shorten your prompt or attachments.",
+      ],
+      "Shorten the input or start a new chat before retrying.",
+      false,
+      true,
+    ],
+    [
+      ["The provider reports that the output token limit was reached."],
+      "Continue in a new message or request a shorter answer.",
+      false,
+    ],
+    [
+      [
+        "The provider reports a token budget limit. Check usage limits or request a shorter answer.",
+      ],
+      "Check the provider account's credits and quota before retrying.",
+      false,
+    ],
+    [
+      [
+        "The provider declined the request. Review the input and provider policies before retrying.",
+      ],
+      "Review the provider's content policy and your input before retrying.",
+      false,
+    ],
+    [
+      [
+        "The provider could not read an image attachment. Replace the image and retry.",
+        "The provider reports an image is too large. Reduce its size or dimensions and retry.",
+        "The provider reports an image is too small. Use a larger image and retry.",
+        "The provider does not support an image format. Use a supported image format and retry.",
+        "The provider could not find an image referenced by the request. Check attachments and retry.",
+        "The provider could not retrieve an image. Check its source or attach the image directly.",
+      ],
+      "Check the provider, model and request settings, or choose another model.",
+      true,
+      true,
+    ],
+  ];
+  for (const [messages, guidance, providerSettings, chooseModel] of groups) {
+    if (messages.includes(text))
+      return { guidance, providerSettings, chooseModel };
+  }
   if (
     [
       "Provider returned HTTP 400.",
@@ -72,7 +182,7 @@ export function replyErrorRecovery(error?: string): {
   }
   if (
     text ===
-    "The provider stopped the response due to its content policy. Partial output was retained." ||
+      "The provider stopped the response due to its content policy. Partial output was retained." ||
     text === "The provider blocked the request due to its content policy."
   ) {
     return {

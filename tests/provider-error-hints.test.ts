@@ -31,7 +31,7 @@ describe("safe provider error guidance", () => {
       ),
     ).toMatch(/credits/);
     expect(providerErrorHint("openrouter", { error: { code: 429 } })).toMatch(
-      /429/,
+      /rate limit/,
     );
     expect(
       providerErrorHint("openai", { error: { code: "model_not_found" } }, 400),
@@ -250,9 +250,9 @@ describe("safe provider error guidance", () => {
     [
       "gemini",
       { error: { status: "RESOURCE_EXHAUSTED", message: "private" } },
-      /429/,
+      /rate limit/,
     ],
-    ["openrouter", { error: { code: 429, message: "private" } }, /429/],
+    ["openrouter", { error: { code: 429, message: "private" } }, /rate limit/],
     [
       "openai",
       { error: { code: "unknown", message: "private" } },

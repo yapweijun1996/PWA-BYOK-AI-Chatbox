@@ -29,7 +29,8 @@ try {
         headers,
         json: {
           error: {
-            code: "insufficient_quota",
+            code: 429,
+            metadata: { error_type: "rate_limit_exceeded", raw: "secret catalog details" },
             message: "secret catalog details",
           },
         },
@@ -63,12 +64,12 @@ try {
             },
           ]
         : [
-            { choices: [{ delta: { content: "Partial answer" } }] },
             {
-              error: {
-                code: "insufficient_quota",
+              choices: [{ delta: { content: "Partial answer" }, error: {
+                code: 403,
+                metadata: { error_type: "content_policy_violation", raw: "secret quota details" },
                 message: "secret quota details",
-              },
+              } }],
             },
           ];
     return route.fulfill({
@@ -141,12 +142,12 @@ try {
   await failed.getByText("Partial answer", { exact: true }).waitFor();
   await failed
     .getByText(
-      "The provider reports insufficient quota or credits. Check billing and usage limits before retrying.",
+      "The provider blocked the request due to its content policy.",
     )
     .waitFor();
   await failed
     .getByText(
-      "Check the provider account's credits and quota before retrying.",
+      "Review the provider's content policy and your input before retrying.",
     )
     .waitFor();
   await failed.getByText("Partial response preserved.").waitFor();
@@ -171,7 +172,7 @@ try {
   await provider.locator(".model-load").click();
   await provider
     .getByText(
-      "Check the provider account's credits and quota before retrying.",
+      "Rate limit or quota exceeded. Wait or check this provider’s account.",
     )
     .waitFor();
   await provider

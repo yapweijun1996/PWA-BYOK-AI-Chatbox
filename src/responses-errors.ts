@@ -1,4 +1,5 @@
 import { readProviderError } from "./provider-error-hints";
+import { documentedProviderError } from "./provider-error-codes";
 /** Only known provider codes are displayed; raw provider messages can contain private data. */
 const errorHints: Record<string, string> = {
   context_length_exceeded:
@@ -37,11 +38,13 @@ export function responsesErrorHint(
 ): string | undefined {
   const error = asRecord(value);
   const code = typeof error?.code === "string" ? error.code : undefined;
-  return code &&
+  return (
+    (code &&
     Object.hasOwn(errorHints, code) &&
     (status === undefined || httpStatuses[code]?.includes(status))
-    ? errorHints[code]
-    : undefined;
+      ? errorHints[code]
+      : undefined) ?? documentedProviderError("openai", error, status)
+  );
 }
 
 export function responsesStreamFailure(event: Record<string, unknown>): string {
