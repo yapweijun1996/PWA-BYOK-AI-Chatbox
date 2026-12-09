@@ -12,6 +12,18 @@ export function resolveLanguage(
     : preference;
 }
 export const zh: Record<string, string> = {
+  "Assistant": "助手",
+  "Voice call": "语音通话",
+  "Live": "通话中",
+  "Voice call live": "语音通话已连接",
+  "Ending…": "正在结束…",
+  "Remaining": "剩余",
+  "Mute": "静音",
+  "Unmute": "取消静音",
+  "End call": "结束通话",
+  "Add or unlock an OpenAI key in Settings → AI providers to use voice calls.": "请在设置 → AI 服务商中添加或解锁 OpenAI 密钥，以使用语音通话。",
+  "Voice call failed. Please try again.": "语音通话失败，请重试。",
+
   "Voice input": "语音输入",
   "Stop recording": "停止录音",
   "Recording {time} / 1:00": "录音中 {time} / 1:00",

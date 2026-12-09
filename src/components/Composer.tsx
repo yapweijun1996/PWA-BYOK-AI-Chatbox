@@ -6,6 +6,7 @@ import {
   Lock,
   Maximize2,
   Mic,
+  Phone,
   LoaderCircle,
   Minimize2,
   Plus,
@@ -17,7 +18,9 @@ import type { Locale } from "../i18n";
 import { formatSize } from "../format-size";
 import { isImageAttachment } from "../attachments";
 import { ImageAttachmentThumbnail, type OpenImagePreview } from "./ImagePreview";
-import type { Attachment } from "../types";
+import type { Attachment, Message, ProviderId } from "../types";
+import { useVoiceCall } from "../use-voice-call";
+import { voiceClock, type VoiceCallEvents } from "../voice-call";
 
 import type { ActiveReply } from "../workspace-state";
 import { useVoiceInput } from "../use-voice-input";
@@ -30,6 +33,9 @@ type Props = {
   locale: Locale;
   chatId: string;
   voiceOpenAIKey: string;
+  voiceProvider: ProviderId;
+  voiceMessages: readonly Message[];
+  onVoiceTranscript: (chatId: string, parentId: string | null, events: VoiceCallEvents, seconds: number) => void;
   onNotice: (text: string) => void;
   enabled: boolean;
   enterSends: boolean;
@@ -59,6 +65,9 @@ export function Composer({
   locale,
   chatId,
   voiceOpenAIKey,
+  voiceProvider,
+  voiceMessages,
+  onVoiceTranscript,
   onNotice,
   enabled,
   enterSends,
@@ -87,6 +96,8 @@ export function Composer({
   const shell = useRef<HTMLFormElement>(null);
   const textarea = useRef<HTMLTextAreaElement>(null);
   const voice = useVoiceInput({ enabled, chatId, locale, key: voiceOpenAIKey, draft, onDraft, onNotice, input: textarea });
+  const call = useVoiceCall({ chatId, key: voiceOpenAIKey, provider: voiceProvider, messages: voiceMessages, onNotice, onTranscript: onVoiceTranscript });
+  const callBusy = call.phase !== "idle";
   const micLabel = t(voice.phase === "recording" ? "Stop recording" : voice.phase === "transcribing" ? "Transcribing…" : "Voice input");
   const fileInput = useRef<HTMLInputElement>(null);
   const composing = useRef(false);
@@ -102,7 +113,7 @@ export function Composer({
   const [selectedCommand, setSelectedCommand] = useState(0);
   const commandQuery = /^\/([a-z]*)$/i.exec(draft);
   const matches =
-    commandsEnabled && commandQuery && draft !== dismissedDraft
+    commandsEnabled && !callBusy && commandQuery && draft !== dismissedDraft
       ? slashCommands.filter(({ name }) =>
           name.startsWith(commandQuery[1].toLowerCase()),
         )
@@ -114,7 +125,7 @@ export function Composer({
     setSelectedCommand(0);
     onCommand(command);
   };
-  const canAttach = enabled && phase === "idle" && !processingFiles;
+  const canAttach = enabled && phase === "idle" && !processingFiles && !callBusy;
   const canSend =
     canAttach && !blockedReason && Boolean(draft.trim() || files.length);
   const stopping = phase === "stopping";
@@ -441,6 +452,18 @@ export function Composer({
             </button>
           </div>
         )}
+        {callBusy && (
+          <section className="call-bar" aria-label={t("Voice call")}>
+            <div className="call-controls">
+              <span aria-hidden="true">{call.phase === "live" ? `${t("Live")} ${voiceClock(call.seconds)}${call.remaining <= 60 ? ` · ${t("Remaining")} ${voiceClock(call.remaining)}` : ""}` : t(call.phase === "connecting" ? "Connecting…" : "Ending…")}</span>
+              <span className="visually-hidden" role="status" aria-live="polite">{t(call.phase === "live" ? "Voice call live" : call.phase === "connecting" ? "Connecting…" : "Ending…")}</span>
+              <span className="call-meter" aria-hidden="true"><span style={{ transform: `scaleX(${call.level})` }} /></span>
+              <button type="button" className="message-action call-control" aria-pressed={call.muted} onClick={call.toggleMute}>{t(call.muted ? "Unmute" : "Mute")}</button>
+              <button type="button" className="message-action call-end" onClick={() => call.end()}>{t("End call")}</button>
+            </div>
+            <div className="call-transcript">{call.turns.slice(-2).map((turn, index) => <div key={index}><strong>{t(turn.role === "user" ? "You" : "Assistant")}:</strong> {turn.text}</div>)}</div>
+          </section>
+        )}
         <textarea
           ref={textarea}
           rows={1}
@@ -523,7 +546,7 @@ export function Composer({
               event.metaKey
             )
               return;
-            if (phase !== "idle") return;
+            if (phase !== "idle" || callBusy) return;
             event.preventDefault();
             if (canSend) onSend();
           }}
@@ -577,10 +600,15 @@ export function Composer({
               title={micLabel}
               aria-busy={voice.phase === "transcribing" || undefined}
               aria-pressed={voice.phase === "recording"}
-              disabled={!enabled || voice.phase === "starting" || voice.phase === "transcribing"}
+              disabled={!enabled || callBusy || phase !== "idle" || voice.phase === "starting" || voice.phase === "transcribing"}
               onClick={() => voice.phase === "recording" ? voice.stop() : void voice.start()}
             >
               {voice.phase === "transcribing" ? <LoaderCircle className="model-load-spinner" size={18} aria-hidden="true" /> : <Mic size={18} aria-hidden="true" />}
+            </button>
+          )}
+          {call.supported && (
+            <button className="icon composer-call" type="button" aria-label={t("Voice call")} title={t("Voice call")} disabled={!enabled || callBusy || phase !== "idle" || voice.phase !== "idle" || editing || processingFiles} onClick={() => void call.start()}>
+              <Phone size={18} aria-hidden="true" />
             </button>
           )}
           {phase === "streaming" || stopping ? (
@@ -606,7 +634,7 @@ export function Composer({
                       ? busyLabel
                       : t("Send message")
               }
-              disabled={!canSend && !matches.length}
+              disabled={callBusy || (!canSend && !matches.length)}
               onClick={() =>
                 matches.length
                   ? executeCommand(matches[commandIndex].name)

@@ -93,6 +93,7 @@ try {
     "tests/model-effort-capabilities-smoke.mjs",
     "tests/composer-effort-vault-smoke.mjs",
     "tests/voice-input-smoke.mjs",
+    "tests/voice-call-smoke.mjs",
     "tests/composer-mobile-alignment-smoke.mjs",
     "tests/local-tools-smoke.mjs",
     "tests/rich-message-smoke.mjs",

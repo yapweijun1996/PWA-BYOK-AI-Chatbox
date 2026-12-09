@@ -1,6 +1,19 @@
 import { msExtra } from "./i18n-ms-extra";
 // Browser-local Malay translations. Unknown entries fall back to the English source.
 export const ms: Record<string, string> = {
+  "Assistant": "Pembantu",
+  "Voice call": "Panggilan suara",
+  "Connecting…": "Menyambung…",
+  "Live": "Langsung",
+  "Voice call live": "Panggilan suara disambungkan",
+  "Ending…": "Menamatkan…",
+  "Remaining": "Baki",
+  "Mute": "Bisukan",
+  "Unmute": "Nyahbisukan",
+  "End call": "Tamatkan panggilan",
+  "Add or unlock an OpenAI key in Settings → AI providers to use voice calls.": "Tambah atau buka kunci OpenAI di Tetapan → Penyedia AI untuk menggunakan panggilan suara.",
+  "Voice call failed. Please try again.": "Panggilan suara gagal. Sila cuba lagi.",
+
   "Voice input": "Input suara",
   "Stop recording": "Hentikan rakaman",
   "Recording {time} / 1:00": "Merakam {time} / 1:00",

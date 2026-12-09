@@ -654,6 +654,7 @@ select:focus-visible {
 }
 .composer-actions .composer-attach,
 .composer-actions .composer-mic,
+.composer-actions .composer-call,
 .composer-actions .composer-reasoning,
 .composer-actions .model-pill,
 .composer-actions .composer-effort,
@@ -673,7 +674,7 @@ select:focus-visible {
   color: var(--color-muted);
 }
 .composer-actions .send { margin-inline-start: 0; }
-.composer-mic { flex: none; min-width: 44px; min-height: 44px; }
+.composer-call, .composer-mic { flex: none; min-width: 44px; min-height: 44px; }
 .composer-mic[aria-pressed="true"] { color: var(--color-danger); }
 .voice-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--space-small); padding-inline: var(--space-small); color: var(--color-text); background: var(--color-soft); border-radius: var(--radius-small); }
 .voice-cancel { min-height: 44px; min-width: 44px; }
@@ -1399,7 +1400,7 @@ select:focus-visible {
   .composer-actions .send { grid-area: 2 / 5; }
 }
 /* Sidebars can leave a tablet with less room than its viewport suggests (the mic needs 44px more). */
-@container (max-width: 548px) {
+@container (max-width: 620px) {
   .composer-actions {
     display: grid;
     grid-template-columns: 44px 44px minmax(0, 1fr) minmax(132px, auto) 44px;
@@ -1462,3 +1463,14 @@ select:focus-visible {
 .update-overlay strong { font-size: 1rem; line-height: 1.4; }
 .update-overlay-detail { max-width: 32rem; color: var(--color-muted); font-size: var(--font-label); line-height: 1.5; }
 @media (prefers-reduced-motion: reduce) { .update-overlay-spinner { animation: none; } }
+
+.call-bar { display: flex; flex-direction: column; gap: var(--space-extra-small); padding: var(--space-small); background: var(--color-soft); color: var(--color-text); border-radius: var(--radius-small); }
+.call-controls { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-small); }
+.call-control, .call-end { min-width: 44px; min-height: 44px; }
+.call-end { color: var(--color-danger); border: 1px solid var(--color-danger); }
+.call-meter { width: 44px; height: var(--space-small); background: var(--color-muted); border-radius: var(--radius-small); overflow: hidden; }
+.call-meter span { display: block; width: 100%; height: 100%; transform-origin: left; background: var(--color-text); }
+.call-transcript { font-size: var(--font-caption); overflow-wrap: anywhere; }
+@container (max-width: 620px) {
+  .composer-actions .composer-call { grid-area: 1 / 4; justify-self: end; width: 44px; height: 44px; padding: 0; }
+}

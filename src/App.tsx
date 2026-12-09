@@ -373,6 +373,9 @@ function App({
               locale={locale}
               chatId={active}
               voiceOpenAIKey={workspace.voiceOpenAIKey}
+              voiceProvider={workspace.voiceProvider}
+              voiceMessages={visibleMessages}
+              onVoiceTranscript={workspace.saveVoiceTranscript}
               onNotice={setNotice}
               enabled={Boolean(chat) && !navigating}
               enterSends={desktopInput}

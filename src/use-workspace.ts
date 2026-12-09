@@ -17,7 +17,8 @@ import { useModelCatalog } from "./use-model-catalog";
 import { createModelActions } from "./workspace-model-actions";
 import { formatSize } from "./format-size";
 import { readAttachment } from "./attachments";
-import { activePath, asBranchConversation, pathTo } from "./branches";
+import { activateBranch, activePath, asBranchConversation, pathTo } from "./branches";
+import { formatVoiceTranscript, type VoiceCallEvents } from "./voice-call";
 import { copyConversationSelection } from "./message-copy";
 import type { PreferenceProps } from "./components/Preferences";
 import type { ReplyPhase } from "./components/Composer";
@@ -302,6 +303,17 @@ export function useWorkspace({
   const hasImage = (attachments?: Attachment[]) =>
     attachments?.some((file) => file.mime.startsWith("image/"));
   const visibleMessages = useMemo(() => chat ? activePath(chat) : [], [chat?.id, chat?.messages, chat?.branchVersion, chat?.activeMessageId]);
+  const saveVoiceTranscript = (chatId: string, parentId: string | null, events: VoiceCallEvents, seconds: number) => {
+    const content = formatVoiceTranscript(events.turns, seconds, { title: translate(locale, "Voice call"), user: translate(locale, "You"), assistant: translate(locale, "Assistant") });
+    if (!content) return;
+    void updateChat(chatId, (current) => {
+      const tree = asBranchConversation(current);
+      if (parentId && !tree.messages.some((message) => message.id === parentId)) return current;
+      const message: Message = { id: id(), parentId, role: "user", content, createdAt: Date.now(), status: "complete" };
+      const next = { ...tree, messages: [...tree.messages, message], updatedAt: Date.now() };
+      return tree.activeMessageId === parentId ? activateBranch(next, message.id) : next;
+    });
+  };
   const editSource = chat?.editState && asBranchConversation(chat).messages.find((message) => message.id === chat.editState?.sourceId);
   const draftHistory = chat && editSource ? pathTo(chat, editSource.parentId) : visibleMessages;
   const blockedFor = (target: ResolvedConfig["config"], history = draftHistory) =>
@@ -694,6 +706,8 @@ export function useWorkspace({
     phase,
     composerBlocked,
     voiceOpenAIKey: credentialFor(settings.providers.openai, secrets.openai),
+    voiceProvider: effective.config.id,
+    saveVoiceTranscript,
     modelGroups,
     loadCatalog,
     selectModel,
