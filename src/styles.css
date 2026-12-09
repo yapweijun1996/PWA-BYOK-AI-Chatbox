@@ -653,6 +653,7 @@ select:focus-visible {
   font-size: var(--font-small);
 }
 .composer-actions .composer-attach,
+.composer-actions .composer-mic,
 .composer-actions .composer-reasoning,
 .composer-actions .model-pill,
 .composer-actions .composer-effort,
@@ -673,6 +674,7 @@ select:focus-visible {
 }
 .composer-actions .send { margin-inline-start: 0; }
 .composer-mic { flex: none; min-width: 44px; min-height: 44px; }
+.composer-mic[aria-pressed="true"] { color: var(--color-danger); }
 .voice-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--space-small); padding-inline: var(--space-small); color: var(--color-text); background: var(--color-soft); border-radius: var(--radius-small); }
 .voice-cancel { min-height: 44px; min-width: 44px; }
 
@@ -685,6 +687,7 @@ select:focus-visible {
 .composer-hint { margin: 3px 0 0; color: var(--color-muted); font-size: var(--font-caption); text-align: center; }
 .composer-actions .model-pill svg,
 .composer-attach,
+.composer-mic,
 .composer-reasoning {
   flex: none;
 }
@@ -1373,6 +1376,7 @@ select:focus-visible {
   .composer-actions .composer-attach { grid-area: 1 / 1; }
   .composer-actions .composer-mic { grid-area: 1 / 5; }
   .composer-actions .composer-attach,
+  .composer-actions .composer-mic,
   .composer-actions .composer-reasoning {
     width: 44px;
     height: 44px;
@@ -1394,8 +1398,8 @@ select:focus-visible {
   }
   .composer-actions .send { grid-area: 2 / 5; }
 }
-/* Sidebars can leave a tablet with less room than its viewport suggests. */
-@container (max-width: 500px) {
+/* Sidebars can leave a tablet with less room than its viewport suggests (the mic needs 44px more). */
+@container (max-width: 548px) {
   .composer-actions {
     display: grid;
     grid-template-columns: 44px 44px minmax(0, 1fr) minmax(132px, auto) 44px;
@@ -1404,6 +1408,7 @@ select:focus-visible {
   .composer-actions .composer-attach { grid-area: 1 / 1; }
   .composer-actions .composer-mic { grid-area: 1 / 5; }
   .composer-actions .composer-attach,
+  .composer-actions .composer-mic,
   .composer-actions .composer-reasoning {
     width: 44px;
     height: 44px;

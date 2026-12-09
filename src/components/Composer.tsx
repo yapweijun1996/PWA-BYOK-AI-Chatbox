@@ -21,7 +21,6 @@ import type { Attachment } from "../types";
 
 import type { ActiveReply } from "../workspace-state";
 import { useVoiceInput } from "../use-voice-input";
-import { IconButton } from "./IconButton";
 import { slashCommands } from "../slash-commands";
 import type { SlashCommand } from "../slash-commands";
 
@@ -88,6 +87,7 @@ export function Composer({
   const shell = useRef<HTMLFormElement>(null);
   const textarea = useRef<HTMLTextAreaElement>(null);
   const voice = useVoiceInput({ enabled, chatId, locale, key: voiceOpenAIKey, draft, onDraft, onNotice, input: textarea });
+  const micLabel = t(voice.phase === "recording" ? "Stop recording" : voice.phase === "transcribing" ? "Transcribing…" : "Voice input");
   const fileInput = useRef<HTMLInputElement>(null);
   const composing = useRef(false);
   const lastComposition = useRef(-Infinity);
@@ -568,18 +568,21 @@ export function Composer({
               if (canAttach) onFiles(selected);
             }}
           />
+          {modelControl}
           {voice.supported && (
-            <IconButton
-              className="composer-mic"
-              label={t(voice.phase === "recording" ? "Stop recording" : voice.phase === "transcribing" ? "Transcribing…" : "Voice input")}
+            <button
+              className="icon composer-mic"
+              type="button"
+              aria-label={micLabel}
+              title={micLabel}
               aria-busy={voice.phase === "transcribing" || undefined}
+              aria-pressed={voice.phase === "recording"}
               disabled={!enabled || voice.phase === "starting" || voice.phase === "transcribing"}
               onClick={() => voice.phase === "recording" ? voice.stop() : void voice.start()}
             >
               {voice.phase === "transcribing" ? <LoaderCircle className="model-load-spinner" size={18} aria-hidden="true" /> : <Mic size={18} aria-hidden="true" />}
-            </IconButton>
+            </button>
           )}
-          {modelControl}
           {phase === "streaming" || stopping ? (
             <button
               className="send"

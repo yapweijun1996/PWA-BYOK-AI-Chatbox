@@ -64,7 +64,7 @@ try {
   );
 
   await input.fill("/settings");
-  await page.locator('input[type="file"]').setInputFiles({
+  await page.locator('.composer input[type="file"]').setInputFiles({
     name: "notes.txt",
     mimeType: "text/plain",
     buffer: Buffer.from("retained attachment"),

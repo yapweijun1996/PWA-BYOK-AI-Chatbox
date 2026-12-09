@@ -114,7 +114,7 @@ try {
   await send("math");
   assert.equal(results[1].value.text, "42");
   await page
-    .locator('input[type="file"]')
+    .locator('.composer input[type="file"]')
     .setInputFiles({
       name: "sample.csv",
       mimeType: "text/csv",
