@@ -1,6 +1,18 @@
 import { msExtra } from "./i18n-ms-extra";
 // Browser-local Malay translations. Unknown entries fall back to the English source.
 export const ms: Record<string, string> = {
+  "Voice input": "Input suara",
+  "Stop recording": "Hentikan rakaman",
+  "Recording {time} / 1:00": "Merakam {time} / 1:00",
+  "Starting microphone…": "Memulakan mikrofon…",
+  "Transcribing…": "Mentranskripsi…",
+  "Add or unlock an OpenAI key in Settings → AI providers to use voice input.": "Tambah atau buka kunci OpenAI di Tetapan → Penyedia AI untuk menggunakan input suara.",
+  "No microphone found.": "Mikrofon tidak ditemui.",
+  "Microphone access was denied or unavailable.": "Akses mikrofon ditolak atau tidak tersedia.",
+  "Voice recording failed. Please try again.": "Rakaman suara gagal. Sila cuba lagi.",
+  "No speech was transcribed.": "Tiada pertuturan ditranskripsi.",
+  "Voice transcription failed. Please try again.": "Transkripsi suara gagal. Sila cuba lagi.",
+
   "Network troubleshooting": "Penyelesaian masalah rangkaian",
   "The browser could not determine the cause. These checks cover common possibilities.": "Pelayar tidak dapat menentukan puncanya. Semakan ini meliputi kemungkinan lazim.",
   "Confirm LM Studio is running and its server address and port match the settings.": "Pastikan LM Studio sedang berjalan dan alamat serta port pelayan sepadan dengan tetapan.",

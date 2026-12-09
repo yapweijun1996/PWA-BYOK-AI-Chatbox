@@ -5,6 +5,8 @@ import {
   FileText,
   Lock,
   Maximize2,
+  Mic,
+  LoaderCircle,
   Minimize2,
   Plus,
   Square,
@@ -18,6 +20,8 @@ import { ImageAttachmentThumbnail, type OpenImagePreview } from "./ImagePreview"
 import type { Attachment } from "../types";
 
 import type { ActiveReply } from "../workspace-state";
+import { useVoiceInput } from "../use-voice-input";
+import { IconButton } from "./IconButton";
 import { slashCommands } from "../slash-commands";
 import type { SlashCommand } from "../slash-commands";
 
@@ -25,6 +29,9 @@ export type ReplyPhase = "idle" | ActiveReply["phase"];
 
 type Props = {
   locale: Locale;
+  chatId: string;
+  voiceOpenAIKey: string;
+  onNotice: (text: string) => void;
   enabled: boolean;
   enterSends: boolean;
   draft: string;
@@ -51,6 +58,9 @@ type Props = {
 
 export function Composer({
   locale,
+  chatId,
+  voiceOpenAIKey,
+  onNotice,
   enabled,
   enterSends,
   draft,
@@ -77,6 +87,7 @@ export function Composer({
   const t = (text: string) => translate(locale, text);
   const shell = useRef<HTMLFormElement>(null);
   const textarea = useRef<HTMLTextAreaElement>(null);
+  const voice = useVoiceInput({ enabled, chatId, locale, key: voiceOpenAIKey, draft, onDraft, onNotice, input: textarea });
   const fileInput = useRef<HTMLInputElement>(null);
   const composing = useRef(false);
   const lastComposition = useRef(-Infinity);
@@ -418,6 +429,18 @@ export function Composer({
             <Maximize2 size={18} aria-hidden="true" />
           )}
         </button>
+        {(voice.phase === "recording" || voice.phase === "transcribing" || voice.phase === "starting") && (
+          <div className="voice-bar">
+            <span role="status" aria-live="polite" aria-atomic="true">
+              {voice.phase === "recording"
+                ? t("Recording {time} / 1:00").replace("{time}", `${Math.floor(voice.seconds / 60)}:${String(voice.seconds % 60).padStart(2, "0")}`)
+                : t(voice.phase === "starting" ? "Starting microphone…" : "Transcribing…")}
+            </span>
+            <button type="button" className="message-action voice-cancel" onClick={() => { voice.cancel(); textarea.current?.focus(); }}>
+              {t("Cancel")}
+            </button>
+          </div>
+        )}
         <textarea
           ref={textarea}
           rows={1}
@@ -545,6 +568,17 @@ export function Composer({
               if (canAttach) onFiles(selected);
             }}
           />
+          {voice.supported && (
+            <IconButton
+              className="composer-mic"
+              label={t(voice.phase === "recording" ? "Stop recording" : voice.phase === "transcribing" ? "Transcribing…" : "Voice input")}
+              aria-busy={voice.phase === "transcribing" || undefined}
+              disabled={!enabled || voice.phase === "starting" || voice.phase === "transcribing"}
+              onClick={() => voice.phase === "recording" ? voice.stop() : void voice.start()}
+            >
+              {voice.phase === "transcribing" ? <LoaderCircle className="model-load-spinner" size={18} aria-hidden="true" /> : <Mic size={18} aria-hidden="true" />}
+            </IconButton>
+          )}
           {modelControl}
           {phase === "streaming" || stopping ? (
             <button

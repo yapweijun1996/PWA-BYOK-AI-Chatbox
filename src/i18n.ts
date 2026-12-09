@@ -12,6 +12,18 @@ export function resolveLanguage(
     : preference;
 }
 export const zh: Record<string, string> = {
+  "Voice input": "语音输入",
+  "Stop recording": "停止录音",
+  "Recording {time} / 1:00": "录音中 {time} / 1:00",
+  "Starting microphone…": "正在启动麦克风…",
+  "Transcribing…": "正在转写…",
+  "Add or unlock an OpenAI key in Settings → AI providers to use voice input.": "请在设置 → AI 服务商中添加或解锁 OpenAI 密钥，以使用语音输入。",
+  "No microphone found.": "未找到麦克风。",
+  "Microphone access was denied or unavailable.": "麦克风访问被拒绝或不可用。",
+  "Voice recording failed. Please try again.": "录音失败，请重试。",
+  "No speech was transcribed.": "未转写出语音内容。",
+  "Voice transcription failed. Please try again.": "语音转写失败，请重试。",
+
   "Network troubleshooting": "网络故障排查",
   "The browser could not determine the cause. These checks cover common possibilities.": "浏览器无法确定具体原因。以下步骤可检查常见可能性。",
   "Confirm LM Studio is running and its server address and port match the settings.": "确认 LM Studio 已运行，并且服务器地址和端口与设置一致。",

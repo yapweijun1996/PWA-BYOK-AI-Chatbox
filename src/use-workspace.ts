@@ -693,6 +693,7 @@ export function useWorkspace({
     displayedDraft,
     phase,
     composerBlocked,
+    voiceOpenAIKey: credentialFor(settings.providers.openai, secrets.openai),
     modelGroups,
     loadCatalog,
     selectModel,

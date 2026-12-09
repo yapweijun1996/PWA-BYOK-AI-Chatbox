@@ -371,6 +371,9 @@ function App({
             </section>
             <Composer
               locale={locale}
+              chatId={active}
+              voiceOpenAIKey={workspace.voiceOpenAIKey}
+              onNotice={setNotice}
               enabled={Boolean(chat) && !navigating}
               enterSends={desktopInput}
               draft={displayedDraft?.draft || ""}

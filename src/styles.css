@@ -672,6 +672,10 @@ select:focus-visible {
   color: var(--color-muted);
 }
 .composer-actions .send { margin-inline-start: 0; }
+.composer-mic { flex: none; min-width: 44px; min-height: 44px; }
+.voice-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--space-small); padding-inline: var(--space-small); color: var(--color-text); background: var(--color-soft); border-radius: var(--radius-small); }
+.voice-cancel { min-height: 44px; min-width: 44px; }
+
 .composer-expand { position: absolute; top: 8px; inset-inline-end: 8px; z-index: 1; width: 32px; height: 32px; }
 .composer-backdrop { position: fixed; inset: 0; z-index: 100; background: var(--color-scrim); }
 .composer[data-expanded="true"] { position: fixed; z-index: 101; inset: max(20px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) auto max(20px, env(safe-area-inset-left)); width: min(900px, calc(100% - 40px)); height: calc(var(--app-viewport-height, 100dvh) - max(20px, env(safe-area-inset-top)) - max(20px, env(safe-area-inset-bottom))); margin: auto; display: flex; flex-direction: column; }
@@ -1367,6 +1371,7 @@ select:focus-visible {
     gap: 6px 4px;
   }
   .composer-actions .composer-attach { grid-area: 1 / 1; }
+  .composer-actions .composer-mic { grid-area: 1 / 5; }
   .composer-actions .composer-attach,
   .composer-actions .composer-reasoning {
     width: 44px;
@@ -1397,6 +1402,7 @@ select:focus-visible {
     gap: 6px 4px;
   }
   .composer-actions .composer-attach { grid-area: 1 / 1; }
+  .composer-actions .composer-mic { grid-area: 1 / 5; }
   .composer-actions .composer-attach,
   .composer-actions .composer-reasoning {
     width: 44px;
