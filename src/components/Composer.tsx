@@ -520,7 +520,7 @@ export function Composer({
           <button
             className="icon composer-attach"
             type="button"
-            title={t("Attach images, text, Word or Excel · 5 MB per file")}
+            title={t("Attach images, text, PDF, Word or Excel · 5 MB per file")}
             aria-label={t("Attach file")}
             aria-describedby={attachmentHelpId}
             onClick={() => fileInput.current?.click()}
@@ -530,13 +530,13 @@ export function Composer({
           </button>
           <span id={attachmentHelpId} className="visually-hidden">
             {t(
-              "Choose images, text, DOCX or XLSX files up to 5 MB each, or drag and drop or paste files here.",
+              "Choose images, text, PDF, DOCX or XLSX files up to 5 MB each, or drag and drop or paste files here.",
             )}
           </span>
           <input
             ref={fileInput}
             type="file"
-            accept="image/png,image/jpeg,image/gif,image/webp,text/*,.md,.csv,.json,.docx,.xlsx"
+            accept="image/png,image/jpeg,image/gif,image/webp,text/*,.md,.csv,.json,.pdf,.docx,.xlsx"
             multiple
             hidden
             onChange={(event) => {

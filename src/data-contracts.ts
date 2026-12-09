@@ -171,6 +171,7 @@ function validAttachment(a: Attachment): boolean {
     return a.mime === "text/plain" && a.data.length <= 100_000 && [
       "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
       "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      "application/pdf",
     ].includes(a.sourceMime);
   }
   // Text size describes the original File, before BOM removal or decoding replacements.

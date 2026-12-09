@@ -52,7 +52,7 @@ export default defineConfig({
           // WOFF2 is the first KaTeX source. Include the local Worker and WASM,
           // but not alternate encodings of the same fonts.
           for (const name of Object.keys(bundle).sort()) {
-            if (!/\.(js|css|woff2|wasm)$/.test(name)) continue;
+            if (!/\.(js|mjs|css|woff2|wasm)$/.test(name)) continue;
             const file = bundle[name];
             files.set(
               `./${name}`,

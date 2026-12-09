@@ -82,7 +82,9 @@
   min-height: 0;
   flex: 1;
   padding: 2px 4px 2px 2px;
-  overflow: auto;
+  /* Row action touch targets may extend past the row; never scroll sideways. */
+  overflow-x: hidden;
+  overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-gutter: stable;
 }

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
 import { chromePath } from "./browser-launch.mjs";
-import { docx, xlsx } from "./office-fixtures.mjs";
+import { docx, pdf, xlsx } from "./office-fixtures.mjs";
 
 const browser = await chromium.launch({
   executablePath: chromePath(),
@@ -57,6 +57,18 @@ try {
     [...docx()],
   );
   await page.getByRole("button", { name: "Remove dropped.docx" }).waitFor();
+  await form.locator('input[type="file"]').setInputFiles({
+    name: "report.pdf",
+    mimeType: "application/pdf",
+    buffer: pdf("Hello PDF"),
+  });
+  await page.getByRole("button", { name: "Remove report.pdf" }).waitFor();
+  await form.locator('input[type="file"]').setInputFiles({
+    name: "scan.pdf",
+    mimeType: "application/pdf",
+    buffer: pdf(""),
+  });
+  await page.getByText(/scan\.pdf: this PDF has no selectable text/).first().waitFor();
   const attachments = await page.evaluate(
     () =>
       new Promise((resolve, reject) => {
@@ -82,9 +94,12 @@ try {
     attachments.find((a) => a.name === "sheet.xlsx").data,
     /"One, two",,"Quote ""and""\nline"/,
   );
+  const report = attachments.find((a) => a.name === "report.pdf");
+  assert.equal(report.data, "Hello PDF");
+  assert.equal(report.sourceMime, "application/pdf");
   assert.deepEqual(errors, []);
   console.log(
-    "PASS: Office attachments via picker, paste and drop, persisted as extracted text",
+    "PASS: PDF and Office attachments via picker, paste and drop, persisted as extracted text",
   );
 } finally {
   await browser.close();

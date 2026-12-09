@@ -1,6 +1,7 @@
 import { id } from "./types";
 import type { Attachment } from "./types";
 import { extractDocx, extractXlsx } from "./office-extract";
+import { extractPdf, pdfNoText } from "./pdf-extract";
 
 export const attachmentByteLimit = 5 * 1024 * 1024;
 const imageTypes = ["image/png", "image/jpeg", "image/gif", "image/webp"];
@@ -45,6 +46,7 @@ async function readImage(file: File, mime: string): Promise<string> {
 const documentTypes = {
   docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
   xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  pdf: "application/pdf",
 } as const;
 const textLimit = 100_000;
 const truncationNote = "\n[Text truncated]";
@@ -52,7 +54,9 @@ const truncationNote = "\n[Text truncated]";
 export async function readAttachment(file: File): Promise<Attachment> {
   const extension = /\.([^.]+)$/.exec(file.name)?.[1].toLowerCase();
   const kind =
-    extension === "docx" || extension === "xlsx" ? extension : undefined;
+    extension === "docx" || extension === "xlsx" || extension === "pdf"
+      ? extension
+      : undefined;
   const mime =
     file.type === "application/json" ||
     (!file.type && /\.(txt|md|csv|json)$/i.test(file.name))
@@ -60,15 +64,23 @@ export async function readAttachment(file: File): Promise<Attachment> {
       : file.type;
   const isText = mime.startsWith("text/");
   if (!kind && !isText && !imageTypes.includes(mime))
-    throw new Error(`${file.name}: use an image, text, DOCX, or XLSX file.`);
+    throw new Error(`${file.name}: use an image, text, PDF, DOCX, or XLSX file.`);
   if (file.size > attachmentByteLimit)
     throw new Error(`${file.name}: files must be 5 MB or smaller.`);
   if (kind) {
     let data: string;
     try {
       const bytes = new Uint8Array(await file.arrayBuffer());
-      data = await (kind === "docx" ? extractDocx(bytes) : extractXlsx(bytes));
-    } catch {
+      data = await (kind === "docx"
+        ? extractDocx(bytes)
+        : kind === "xlsx"
+          ? extractXlsx(bytes)
+          : extractPdf(bytes, textLimit));
+    } catch (error) {
+      if (error instanceof Error && error.message === pdfNoText)
+        throw new Error(
+          `${file.name}: this PDF has no selectable text (it may be scanned).`,
+        );
       throw new Error(`${file.name}: this document could not be read.`);
     }
     if (data.length > textLimit) {
