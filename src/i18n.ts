@@ -433,6 +433,9 @@ export const zh: Record<string, string> = {
   "Edit as new message": "编辑并作为新消息发送",
   "Replace the current draft and attachments with this message?": "用这条消息替换当前草稿和附件吗？",
   "No attachments": "没有附件",
+  "Attach images, text, Word or Excel · 5 MB per file": "添加图片、文本、Word 或 Excel · 每个文件不超过 5 MB",
+  "Attach file": "添加文件",
+  "Choose images, text, DOCX or XLSX files up to 5 MB each, or drag and drop or paste files here.": "选择每个不超过 5 MB 的图片、文本、DOCX 或 XLSX 文件，也可拖放或粘贴文件。",
   "Attach images or text files · 5 MB per file": "添加图片或文本文件 · 每个文件不超过 5 MB",
   "Choose images or text files up to 5 MB each, or drag and drop files here. You can also paste images.": "选择每个不超过 5 MB 的图片或文本文件，也可拖放文件或粘贴图片。",
   "Expanded message editor": "展开的消息编辑器",
@@ -1084,6 +1087,10 @@ export function translateNotice(locale: Locale, text: string): string {
     if (catalog) return `Senarai model dimuatkan (${catalog[1]}). Ini tidak mengesahkan kunci atau akses sembang anda. Pilih model atau masukkan IDnya.`;
     const usage = text.match(/^(.+) used(?: of approximately (.+))?$/);
     if (usage) return usage[2] ? `${usage[1]} digunakan daripada kira-kira ${usage[2]}` : `${usage[1]} digunakan`;
+    const documentType = text.match(/^(.*): use an image, text, DOCX, or XLSX file\.$/);
+    if (documentType) return `${documentType[1]}: gunakan imej, teks, DOCX atau XLSX.`;
+    const unreadableDocument = text.match(/^(.*): this document could not be read\.$/);
+    if (unreadableDocument) return `${unreadableDocument[1]}: dokumen ini tidak dapat dibaca.`;
     const fileType = text.match(/^(.*): use an image or plain text file\.$/);
     if (fileType) return `${fileType[1]}: gunakan imej atau fail teks biasa.`;
     const fileSize = text.match(/^(.*): files must be 5 MB or smaller\.$/);
@@ -1112,6 +1119,10 @@ export function translateNotice(locale: Locale, text: string): string {
     return usage[2]
       ? `已使用 ${usage[1]}，约可用总量 ${usage[2]}`
       : `已使用 ${usage[1]}`;
+  const documentType = text.match(/^(.*): use an image, text, DOCX, or XLSX file\.$/);
+  if (documentType) return `${documentType[1]}：请选择图片、文本、DOCX 或 XLSX 文件。`;
+  const unreadableDocument = text.match(/^(.*): this document could not be read\.$/);
+  if (unreadableDocument) return `${unreadableDocument[1]}：无法读取此文档。`;
   const fileType = text.match(/^(.*): use an image or plain text file\.$/);
   if (fileType) return `${fileType[1]}：请选择图片或纯文本文件。`;
   const fileSize = text.match(/^(.*): files must be 5 MB or smaller\.$/);

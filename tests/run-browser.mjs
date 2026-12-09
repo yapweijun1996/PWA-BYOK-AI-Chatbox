@@ -100,6 +100,7 @@ try {
     "tests/long-markdown-stream-smoke.mjs",
     "tests/web-preview-smoke.mjs",
     "tests/composer-smoke.mjs",
+    "tests/office-attachments-smoke.mjs",
     "tests/slash-commands-smoke.mjs",
     "tests/pages-subpath.mjs",
     "tests/update-smoke.mjs",

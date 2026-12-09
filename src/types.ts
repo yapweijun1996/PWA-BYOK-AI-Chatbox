@@ -16,6 +16,7 @@ export type Attachment = {
   id: string;
   name: string;
   mime: string;
+  sourceMime?: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" | "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
   size: number;
   data: string;
 };
