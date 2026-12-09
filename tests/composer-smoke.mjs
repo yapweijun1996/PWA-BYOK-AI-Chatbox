@@ -158,7 +158,7 @@ try {
     check();
   }), defaultHeight);
   assert.ok(Math.abs((await input.boundingBox()).height - defaultHeight) < 1);
-  const attach = form.getByRole("button", { name: "Attach image or text" });
+  const attach = form.getByRole("button", { name: "Attach file" });
   await attach.focus();
   await page.keyboard.press("Tab");
   assert.equal(

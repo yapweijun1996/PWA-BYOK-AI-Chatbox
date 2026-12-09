@@ -167,6 +167,12 @@ function validAttachment(a: Attachment): boolean {
     a.size > attachmentByteLimit
   )
     return false;
+  if (a.sourceMime !== undefined) {
+    return a.mime === "text/plain" && a.data.length <= 100_000 && [
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    ].includes(a.sourceMime);
+  }
   // Text size describes the original File, before BOM removal or decoding replacements.
   if (/^text\/[^\s/;]+(?:\s*;[^\r\n]*)?$/i.test(a.mime)) {
     if (a.data.length > a.size) return false;

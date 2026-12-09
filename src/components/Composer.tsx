@@ -506,31 +506,22 @@ export function Composer({
           }}
           onPaste={(event) => {
             if (!canAttach) return;
-            const images = Array.from(event.clipboardData.items)
-              .filter(
-                (item) =>
-                  item.kind === "file" && item.type.startsWith("image/"),
-              )
+            const pastedFiles = Array.from(event.clipboardData.items)
+              .filter((item) => item.kind === "file")
               .map((item) => item.getAsFile())
               .filter((file): file is File => file !== null);
-            if (!images.length)
-              images.push(
-                ...Array.from(event.clipboardData.files).filter((file) =>
-                  file.type.startsWith("image/"),
-                ),
-              );
-            if (!images.length) return;
-            if (!event.clipboardData.getData("text/plain"))
-              event.preventDefault();
-            onFiles(images);
+            if (!pastedFiles.length) pastedFiles.push(...Array.from(event.clipboardData.files));
+            if (!pastedFiles.length) return;
+            if (!event.clipboardData.getData("text/plain")) event.preventDefault();
+            onFiles(pastedFiles);
           }}
         />
         <div className="composer-actions">
           <button
             className="icon composer-attach"
             type="button"
-            title={t("Attach images or text files · 5 MB per file")}
-            aria-label={t("Attach image or text")}
+            title={t("Attach images, text, Word or Excel · 5 MB per file")}
+            aria-label={t("Attach file")}
             aria-describedby={attachmentHelpId}
             onClick={() => fileInput.current?.click()}
             disabled={!canAttach}
@@ -539,13 +530,13 @@ export function Composer({
           </button>
           <span id={attachmentHelpId} className="visually-hidden">
             {t(
-              "Choose images or text files up to 5 MB each, or drag and drop files here. You can also paste images.",
+              "Choose images, text, DOCX or XLSX files up to 5 MB each, or drag and drop or paste files here.",
             )}
           </span>
           <input
             ref={fileInput}
             type="file"
-            accept="image/png,image/jpeg,image/gif,image/webp,text/*,.md,.csv,.json"
+            accept="image/png,image/jpeg,image/gif,image/webp,text/*,.md,.csv,.json,.docx,.xlsx"
             multiple
             hidden
             onChange={(event) => {
