@@ -13,6 +13,8 @@ import {
 import { interpolate, translate, translateNotice } from "../i18n";
 import type { Locale } from "../i18n";
 import { formatSize } from "../format-size";
+import { isImageAttachment } from "../attachments";
+import { ImageAttachmentThumbnail, type OpenImagePreview } from "./ImagePreview";
 import type { Attachment } from "../types";
 
 import type { ActiveReply } from "../workspace-state";
@@ -41,6 +43,7 @@ type Props = {
   onCommand: (command: SlashCommand) => void;
   onDraft: (draft: string) => void;
   onFiles: (files: File[]) => void;
+  onPreviewImage: OpenImagePreview;
   onRemove: (id: string) => void;
   onSend: () => void;
   onStop: () => void;
@@ -66,6 +69,7 @@ export function Composer({
   onCommand,
   onDraft,
   onFiles,
+  onPreviewImage,
   onRemove,
   onSend,
   onStop,
@@ -322,15 +326,11 @@ export function Composer({
             <ul className="file-list">
               {files.map((file) => (
                 <li className="file-chip" key={file.id}>
-                  {/^data:image\/(png|jpeg|gif|webp);base64,/i.test(
-                    file.data,
-                  ) && file.mime.startsWith("image/") ? (
-                    <img
-                      src={file.data}
-                      alt=""
-                      width={36}
-                      height={36}
-                      decoding="async"
+                  {isImageAttachment(file) ? (
+                    <ImageAttachmentThumbnail
+                      file={file}
+                      label={t("Preview {name}")}
+                      onOpen={(opener) => onPreviewImage(files, file.id, opener)}
                     />
                   ) : (
                     <FileText size={18} aria-hidden="true" />
@@ -349,7 +349,7 @@ export function Composer({
                     </small>
                   </span>
                   <button
-                    className="icon"
+                    className="icon remove-file"
                     type="button"
                     disabled={!enabled || saving}
                     aria-label={interpolate(t("Remove {name}"), file.name)}
@@ -358,10 +358,10 @@ export function Composer({
                       const item = event.currentTarget.closest("li");
                       const next =
                         item?.nextElementSibling?.querySelector<HTMLButtonElement>(
-                          "button",
+                          ".remove-file",
                         ) ??
                         item?.previousElementSibling?.querySelector<HTMLButtonElement>(
-                          "button",
+                          ".remove-file",
                         );
                       onRemove(file.id);
                       (next ?? textarea.current)?.focus();

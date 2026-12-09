@@ -290,6 +290,14 @@ export const zh: Record<string, string> = {
 
   "Preview": "预览",
   "Close preview": "关闭预览",
+  "Image preview": "图片预览",
+  "Preview {name}": "预览 {name}",
+  "Previous image": "上一张图片",
+  "Next image": "下一张图片",
+  "Zoom in": "放大",
+  "Zoom out": "缩小",
+  "Fit image": "适应窗口",
+  "Image could not be displayed.": "无法显示图片。",
   "Code preview": "代码预览",
   "Preview runs in isolation. External resources may be blocked.": "预览在隔离环境中运行，外部资源可能被阻止。",
   "Starting JavaScript": "正在启动 JavaScript",
@@ -901,6 +909,11 @@ export const zh: Record<string, string> = {
     "导出对话、附件和设置，不包含 API Key。",
   "Export backup": "导出备份",
   "Import backup": "导入备份",
+  "Export conversation": "导出对话",
+  "Import conversation": "导入对话",
+  "This conversation exceeds the 100 MiB backup limit.": "此对话超过 100 MiB 的备份上限。",
+  "Choose a backup with exactly one conversation.": "请选择仅包含一个对话的备份。",
+  "Imported conversation.": "已导入对话。",
   "The workspace does not fit in one 100 MiB backup.":
     "整个工作区超过单个备份文件的 100 MiB 上限。",
   "Download each group and import the files one at a time. Each file includes projects and preferences.":
@@ -926,7 +939,10 @@ export const zh: Record<string, string> = {
   "Browser storage can be cleared or evicted. Keep a backup of conversations you need. Data does not automatically sync between devices.":
     "浏览器存储可能被清除，请备份重要对话；数据不会自动跨设备同步。",
   "Import preview": "导入预览",
+  "conversation;": "个对话；",
   "conversations;": "个对话；",
+  "has an existing ID. Backups do not contain keys.":
+    "个 ID 已存在。备份不包含 Key。",
   "have an existing ID. Backups do not contain keys.":
     "个 ID 已存在。备份不包含 Key。",
   "Import and skip conflicts": "导入并跳过冲突",

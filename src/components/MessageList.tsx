@@ -12,6 +12,7 @@ import {
   ChevronRight,
 } from "lucide-react";
 import { formatSize } from "../format-size";
+import { isImageAttachment } from "../attachments";
 import { translate, translateNotice, type Locale } from "../i18n";
 import { copyMessage } from "../message-copy";
 import type { Conversation, Message } from "../types";
@@ -20,6 +21,7 @@ import { Reasoning } from "./Reasoning";
 import { RichMessage } from "./RichMessage";
 import { ToolExecutionCard } from "./ToolExecutionCard";
 import { ResponseInspector } from "./ResponseInspector";
+import { ImageAttachmentThumbnail, type OpenImagePreview } from "./ImagePreview";
 import { replyErrorRecovery } from "../reply-error-recovery";
 import { useVirtualMessages } from "../use-virtual-messages";
 import { virtualMessageSegments } from "../virtual-message-layout";
@@ -56,6 +58,7 @@ type MessageWorkspace = Pick<
 type RowActions = {
   onAction: (action: MessageAction) => void;
   onSwitchVersion: (id: string) => Promise<void>;
+  onPreviewImage: OpenImagePreview;
   retryLocalSave: MessageWorkspace["retryLocalSave"];
   editOrConfirm: (message: Message, anchor: HTMLElement) => void;
   openProvider: MessageWorkspace["openProvider"];
@@ -182,7 +185,15 @@ const MessageRow = memo(function MessageRow({
         ) : null}
         {m.attachments?.map((a) => (
           <div className="attachment-label" key={a.id}>
-            <Paperclip size={14} aria-hidden="true" />
+            {isImageAttachment(a) ? (
+              <ImageAttachmentThumbnail
+                file={a}
+                label={t("Preview {name}")}
+                onOpen={(opener) => actions.onPreviewImage(m.attachments ?? [], a.id, opener)}
+              />
+            ) : (
+              <Paperclip size={14} aria-hidden="true" />
+            )}
             <span>
               {a.name} · {formatSize(a.size)}
             </span>
@@ -349,6 +360,7 @@ export function MessageList({
   versions: versionGroupsMap,
   onAction,
   onSwitchVersion,
+  onPreviewImage,
   virtualEnabled,
   virtualRequested,
   retainedIds,
@@ -361,6 +373,7 @@ export function MessageList({
   versions: Map<string, Message[]>;
   onAction: (action: MessageAction) => void;
   onSwitchVersion: (id: string) => Promise<void>;
+  onPreviewImage: OpenImagePreview;
   virtualEnabled: boolean;
   virtualRequested: boolean;
   retainedIds: ReadonlySet<string>;
@@ -409,6 +422,7 @@ export function MessageList({
     () => ({
       onAction: (value) => latest.current.onAction(value),
       onSwitchVersion: (id) => latest.current.onSwitchVersion(id),
+      onPreviewImage,
       retryLocalSave: (message) => latest.current.retryLocalSave(message),
       openProvider: (provider) => latest.current.openProvider(provider),
       editOrConfirm: (message, anchor) => {
@@ -423,7 +437,7 @@ export function MessageList({
         else void current.editMessage(message);
       },
     }),
-    [],
+    [onPreviewImage],
   );
   const conflict = conflicts.has(chat.id);
   const searchTarget = !searchMode && searchMatch?.chatId === chat.id ? searchMatch : undefined;

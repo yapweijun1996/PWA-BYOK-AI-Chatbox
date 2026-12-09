@@ -9,6 +9,7 @@ import {
   Search,
   Settings,
   SquarePen,
+  Upload,
   X,
 } from "lucide-react";
 import { interpolate, translate } from "../i18n";
@@ -44,9 +45,11 @@ type Props = {
   onChoose: (id: string) => Promise<true | undefined>;
   onNotice: (text: string) => void;
   onSearch: (mode: SearchMode) => void;
+  onImportConversation: () => void;
   onSettings: () => void;
   onWidthChange: (width: number) => void;
   onChat: (id: string, patch: ChatOrganization) => Promise<boolean>;
+  onExportChat: (id: string) => void;
   onDeleteChat: (id: string) => Promise<void>;
   onSaveProject: (name: string, id?: string, chatId?: string) => Promise<void>;
   onDeleteProject: (id: string) => Promise<boolean> | undefined;
@@ -83,9 +86,11 @@ export function Sidebar({
   onChoose,
   onNotice,
   onSearch,
+  onImportConversation,
   onSettings,
   onWidthChange,
   onChat,
+  onExportChat,
   onDeleteChat,
   onSaveProject,
   onDeleteProject,
@@ -499,6 +504,10 @@ export function Sidebar({
         </section>
       </nav>
       <div className="sidebar-bottom">
+        <button className="workspace-action" disabled={working} onClick={onImportConversation}>
+          <Upload size={18} aria-hidden="true" />
+          {t("Import conversation")}
+        </button>
         <button
           className="workspace-action"
           aria-haspopup="dialog"
@@ -592,6 +601,7 @@ export function Sidebar({
             onChat={(id, patch) =>
               void runAction(`chat:${id}`, () => onChat(id, patch))
             }
+            onExportChat={onExportChat}
             onDeleteChat={(id) =>
               void runAction(`chat:${id}`, () => onDeleteChat(id))
             }

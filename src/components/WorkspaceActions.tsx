@@ -2,6 +2,7 @@ import { useId, useLayoutEffect, useRef, useState } from "react";
 import {
   Archive,
   ArchiveRestore,
+  Download,
   Folder,
   FolderPlus,
   Pencil,
@@ -31,6 +32,7 @@ type Props = {
   working: boolean;
   onClose: () => void;
   onChat: (id: string, patch: ChatOrganization) => void;
+  onExportChat: (id: string) => void;
   onDeleteChat: (id: string) => void;
   onSaveProject: (name: string, id?: string, chatId?: string) => void;
   onDeleteProject: (id: string) => void;
@@ -46,6 +48,7 @@ export function WorkspaceActions({
   working,
   onClose,
   onChat,
+  onExportChat,
   onDeleteChat,
   onSaveProject,
   onDeleteProject,
@@ -195,6 +198,10 @@ export function WorkspaceActions({
                 <button onClick={() => setMode("move")}>
                   <Folder size={16} aria-hidden="true" />
                   {t("Move to project")}
+                </button>
+                <button onClick={() => run(() => onExportChat(chat.id))}>
+                  <Download size={16} aria-hidden="true" />
+                  {t("Export conversation")}
                 </button>
                 <button
                   disabled={working}

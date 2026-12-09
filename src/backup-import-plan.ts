@@ -15,7 +15,9 @@ export function prepareBackupImport(preview: BackupPreview, selected: Conversati
     return { previous, next: { ...portableConversation(chat), messages: chat.messages.map(recoverMessage) } };
   });
   const previous = latest.settings;
-  const projects = mergeProjects(previous.projects, preview.projects ?? []);
+  const incomingProjects = preview.scope === "conversation" && !records.length
+    ? [] : preview.projects ?? [];
+  const projects = mergeProjects(previous.projects, incomingProjects);
   const applyPreferences = importPreferences && preview.settings !== undefined;
   const changeSettings = applyPreferences || projects.length !== previous.projects.length;
   if (changeSettings && preview.previousSettings !== previous) throw new ImportConflictError();

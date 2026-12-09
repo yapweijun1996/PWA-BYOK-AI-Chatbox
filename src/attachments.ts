@@ -4,6 +4,13 @@ import type { Attachment } from "./types";
 export const attachmentByteLimit = 5 * 1024 * 1024;
 const imageTypes = ["image/png", "image/jpeg", "image/gif", "image/webp"];
 
+export function isImageAttachment(file: Attachment) {
+  const mime = file.mime.toLowerCase();
+  const prefix = `data:${mime};base64,`;
+  return imageTypes.includes(mime) &&
+    file.data.slice(0, prefix.length).toLowerCase() === prefix;
+}
+
 async function readImage(file: File, mime: string): Promise<string> {
   const bytes = new Uint8Array(await file.slice(0, 12).arrayBuffer());
   const header = new TextDecoder().decode(bytes);

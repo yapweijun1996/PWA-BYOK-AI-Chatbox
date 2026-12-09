@@ -1,6 +1,6 @@
-import { backupPreferences, validBackup } from "./data-contracts";
+import { backupPreferences, validBackup, type Backup } from "./data-contracts";
 import { portableConversation } from "./history-sharing";
-import type { Conversation, Settings } from "./types";
+import type { Conversation, Settings, WorkspaceProject } from "./types";
 
 export const backupByteLimit = 100 * 1024 * 1024;
 export type ExportPlan = {
@@ -18,7 +18,44 @@ export function planBackupExport(
   exportedAt = new Date().toISOString(),
 ): ExportPlan {
   const { preferences, omittedServerAddress } = backupPreferences(settings);
-  const projects = settings.projects.map(({ id, name }) => ({ id, name }));
+  return {
+    ...planExport(chats, settings.projects, preferences, limit, exportedAt),
+    omittedServerAddress,
+  };
+}
+
+function conversationProjects(
+  chat: Conversation,
+  projects: readonly WorkspaceProject[],
+) {
+  return projects.filter(({ id }) => id === chat.projectId);
+}
+
+export function exportConversationBackup(
+  chat: Conversation,
+  projects: readonly WorkspaceProject[],
+  limit = backupByteLimit,
+) {
+  const { groups } = planExport(
+    [chat],
+    conversationProjects(chat, projects),
+    undefined,
+    limit,
+    new Date().toISOString(),
+  );
+  if (!groups.length)
+    throw new Error("This conversation exceeds the 100 MiB backup limit.");
+  return groups[0].blob;
+}
+
+function planExport(
+  chats: readonly Conversation[],
+  workspaceProjects: readonly WorkspaceProject[],
+  preferences: ReturnType<typeof backupPreferences>["preferences"] | undefined,
+  limit: number,
+  exportedAt: string,
+): Pick<ExportPlan, "groups" | "tooLarge"> {
+  const projects = workspaceProjects.map(({ id, name }) => ({ id, name }));
   const version = chats.some((chat) => chat.branchVersion === 1) ? 2 : 1;
   if (
     !validBackup({
@@ -81,7 +118,7 @@ export function planBackupExport(
     count++;
   }
   if (count || !chats.length) finish();
-  return { groups, tooLarge, omittedServerAddress };
+  return { groups, tooLarge };
 }
 
 export function downloadBackup(blob: Blob, name: string) {
@@ -112,4 +149,22 @@ export async function readBackupFile(
   if (!validBackup(data))
     throw new Error("Invalid or unsupported backup file.");
   return data;
+}
+
+export async function readConversationBackupFile(
+  file: Blob,
+  signal?: AbortSignal,
+): Promise<Backup> {
+  const { version, conversations, projects } = await readBackupFile(
+    file,
+    undefined,
+    signal,
+  );
+  if (conversations.length !== 1)
+    throw new Error("Choose a backup with exactly one conversation.");
+  return {
+    version,
+    conversations,
+    projects: conversationProjects(conversations[0], projects ?? []),
+  };
 }

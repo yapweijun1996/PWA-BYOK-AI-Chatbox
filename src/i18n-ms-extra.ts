@@ -418,6 +418,11 @@ export const msExtra: Record<string, string> = {
     "Eksport perbualan, lampiran dan tetapan. Kunci API tidak disertakan.",
   "Export backup": "Eksport sandaran",
   "Import backup": "Import sandaran",
+  "Export conversation": "Eksport perbualan",
+  "Import conversation": "Import perbualan",
+  "This conversation exceeds the 100 MiB backup limit.": "Perbualan ini melebihi had sandaran 100 MiB.",
+  "Choose a backup with exactly one conversation.": "Pilih sandaran yang mengandungi satu perbualan sahaja.",
+  "Imported conversation.": "Perbualan telah diimport.",
   "The workspace does not fit in one 100 MiB backup.":
     "Ruang kerja tidak muat dalam satu sandaran 100 MiB.",
   "Download each group and import the files one at a time. Each file includes projects and preferences.":
@@ -444,7 +449,10 @@ export const msExtra: Record<string, string> = {
   "Browser storage can be cleared or evicted. Keep a backup of conversations you need. Data does not automatically sync between devices.":
     "Storan pelayar boleh dikosongkan atau dibuang. Simpan sandaran perbualan yang diperlukan. Data tidak disegerakkan secara automatik antara peranti.",
   "Import preview": "Pratonton import",
+  "conversation;": "perbualan;",
   "conversations;": "perbualan;",
+  "has an existing ID. Backups do not contain keys.":
+    "mempunyai ID sedia ada. Sandaran tidak mengandungi kunci.",
   "have an existing ID. Backups do not contain keys.":
     "mempunyai ID sedia ada. Sandaran tidak mengandungi kunci.",
   "Import and skip conflicts": "Import dan langkau konflik",

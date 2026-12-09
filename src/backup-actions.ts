@@ -1,4 +1,4 @@
-import { downloadBackup, planBackupExport, readBackupFile } from "./backup";
+import { downloadBackup, exportConversationBackup, planBackupExport, readBackupFile, readConversationBackupFile } from "./backup";
 import { prepareBackupImport } from "./backup-import-plan";
 import { checkedLmStudioAddress, credentialDestination, type SessionCredential } from "./credential-destination";
 import { mergeSettings } from "./data-contracts";
@@ -46,14 +46,26 @@ export function createBackupActions({ session, backup, persistence, signal: work
       setNotice(errorText(error));
     }
   };
-  const importFile = async (file?: File) => {
+  const exportConversation = (id: string) => {
+    const { threads, settings } = session.get();
+    const chat = threads.find((thread) => thread.id === id);
+    if (!chat || workspaceSignal.aborted) return;
+    try {
+      downloadBackup(exportConversationBackup(chat, settings.projects), "luma-chat-conversation.json");
+    } catch (error) {
+      setNotice(errorText(error));
+    }
+  };
+  const importFile = async (file?: File, scope: "workspace" | "conversation" = "workspace") => {
     if (!file || importing.current || workspaceSignal.aborted) return;
     const selection = ++fileSelection.current;
     setImportPreview(null);
     setImportPreferences(false);
     if (importInput.current) importInput.current.value = "";
     try {
-      const value = await readBackupFile(file, undefined, workspaceSignal);
+      const value = scope === "conversation"
+        ? await readConversationBackupFile(file, workspaceSignal)
+        : await readBackupFile(file, undefined, workspaceSignal);
       if (workspaceSignal.aborted || selection !== fileSelection.current)
         return;
       const address = value.settings?.providers?.lmstudio?.endpoint;
@@ -68,9 +80,11 @@ export function createBackupActions({ session, backup, persistence, signal: work
       );
       setImportPreview({
         ...value,
+        scope,
         existing,
         previousSettings: current.settings,
       });
+      return true;
     } catch (e) {
       if (!workspaceSignal.aborted && selection === fileSelection.current)
         setNotice(errorText(e));
@@ -138,7 +152,9 @@ export function createBackupActions({ session, backup, persistence, signal: work
       if (changeSettings) rememberTheme(nextSettings.theme);
       setImportPreview(null);
       setExportPlan(null);
-      setNotice(`Imported ${records.length} conversations.`);
+      setNotice(preview.scope === "conversation" && records.length
+        ? "Imported conversation."
+        : `Imported ${records.length} conversations.`);
     } catch (error) {
       setNotice(
         error instanceof ImportConflictError
@@ -150,5 +166,5 @@ export function createBackupActions({ session, backup, persistence, signal: work
       session.update({ navigating: false });
     }
   };
-  return { exportData, importFile, finishImport };
+  return { exportData, exportConversation, importFile, finishImport };
 }

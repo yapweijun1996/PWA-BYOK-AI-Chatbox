@@ -534,10 +534,15 @@ export function useWorkspace({
       ...Object.values(secrets).map((credential) => credential?.value ?? ""),
       credentialInput?.value ?? "",
     ]);
-  const { exportData, importFile, finishImport } = createBackupActions({
+  const { exportData, exportConversation, importFile, finishImport } = createBackupActions({
     session, backup, persistence, signal: workspaceSignal, settingsWrite, committedSettings,
     remember, resetProviderForm, notify: setNotice,
   });
+  const importConversation = async (file?: File) => {
+    if (!file) return;
+    if (mobileDrawer) closeDrawer();
+    if (await importFile(file, "conversation")) setView("data");
+  };
   const clearData = createClearDataAction({
     session, lifetime, persistence, settingsWrite, committedSettings, refreshStorage, notify: setNotice, t,
     resetLifetime: () => setLifetime(new AbortController()),
@@ -727,8 +732,10 @@ export function useWorkspace({
     usage,
     requestPersistence,
     exportData,
+    exportConversation,
     exportPlan,
     importFile,
+    importConversation,
     importPreferences,
     setImportPreferences,
     importPreview,

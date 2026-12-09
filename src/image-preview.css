@@ -1,0 +1,111 @@
+.topbar-icon.image-attachment-thumbnail,
+.image-preview-controls .topbar-icon {
+  inline-size: 44px;
+  block-size: 44px;
+  border-radius: var(--radius-small);
+}
+
+.topbar-icon.image-attachment-thumbnail {
+  padding: var(--space-extra-small);
+  cursor: zoom-in;
+}
+
+.image-attachment-thumbnail img {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+  border-radius: var(--radius-small);
+}
+
+.attachment-label:has(.image-attachment-thumbnail) {
+  align-items: center;
+}
+
+.image-preview {
+  --preview-top: max(var(--space-small), env(safe-area-inset-top));
+  --preview-right: max(var(--space-small), env(safe-area-inset-right));
+  --preview-bottom: max(var(--space-small), env(safe-area-inset-bottom));
+  --preview-left: max(var(--space-small), env(safe-area-inset-left));
+  position: fixed;
+  inset: var(--preview-top) var(--preview-right) var(--preview-bottom)
+    var(--preview-left);
+  margin: 0;
+  inline-size: auto;
+  block-size: auto;
+  max-inline-size: none;
+  max-block-size: none;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-large);
+  overflow: hidden;
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.image-preview[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.image-preview::backdrop {
+  background: var(--color-scrim);
+}
+
+.image-preview-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-extra-small) var(--space-small);
+  padding: var(--space-extra-small) var(--space-small);
+  border-block-end: 1px solid var(--color-border);
+}
+
+.image-preview-caption {
+  flex: 1 1 12em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--font-body);
+}
+
+.image-preview-controls {
+  display: flex;
+  flex-wrap: wrap;
+  margin-inline-start: auto;
+}
+
+.image-preview-controls [aria-disabled="true"] {
+  color: var(--color-muted);
+  background: transparent;
+  opacity: 0.65;
+  cursor: default;
+}
+
+.image-preview-stage {
+  container-type: size;
+  overflow: hidden;
+  touch-action: none;
+  background: var(--color-surface-subtle);
+}
+
+.image-preview-stage[data-zoomed] {
+  cursor: grab;
+}
+.image-preview-stage[data-dragging] {
+  cursor: grabbing;
+}
+
+.image-preview-canvas {
+  display: grid;
+  place-items: center;
+  inline-size: max-content;
+  block-size: max-content;
+  min-inline-size: 100%;
+  min-block-size: 100%;
+}
+
+.image-preview-canvas img {
+  display: block;
+  block-size: auto;
+  user-select: none;
+}

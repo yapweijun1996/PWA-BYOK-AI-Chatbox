@@ -19,9 +19,13 @@ import { MemorySettings } from "./MemorySettings";
 import { NetworkTroubleshooting } from "./NetworkTroubleshooting";
 import { PreferenceFields } from "./Preferences";
 
-type SettingsWorkspace = Pick<ReturnType<typeof useWorkspace>, "locale" | "t" | "threads" | "view" | "working" | "processingFiles" | "navigating" | "clearing" | "settings" | "settingsHeading" | "importInput" | "saveSettings" | "remove" | "chat" | "config" | "selectModel" | "setView" | "reasoningLabel" | "setReasoning" | "browseProvider" | "toggleConversationConfig" | "updateConfig" | "models" | "showKey" | "keyInput" | "setKeyInput" | "setShowKey" | "saveKey" | "setSaveKey" | "storeKey" | "deleteKey" | "hasSessionCredential" | "hasVault" | "hasLegacyVault" | "testConnection" | "testModelAccess" | "providerStatuses" | "selectedModel" | "usage" | "requestPersistence" | "exportData" | "exportPlan" | "importFile" | "importPreferences" | "setImportPreferences" | "importPreview" | "importDestination" | "finishImport" | "discardImport" | "clearData" | "preferences">;
-export function SettingsView({ workspace, virtualExperiment, onVirtualExperiment }: { workspace: SettingsWorkspace; virtualExperiment: boolean; onVirtualExperiment: (value: boolean) => void }) {
-  const { locale, t, threads, view, working, processingFiles, navigating, clearing, settings, settingsHeading, importInput, saveSettings, remove, chat, config, selectModel, setView, reasoningLabel, setReasoning, browseProvider, toggleConversationConfig, updateConfig, models, showKey, keyInput, setKeyInput, setShowKey, saveKey, setSaveKey, storeKey, deleteKey, hasSessionCredential, hasVault, hasLegacyVault, testConnection, testModelAccess, providerStatuses, selectedModel, usage, requestPersistence, exportData, exportPlan, importFile, importPreferences, setImportPreferences, importPreview, importDestination, finishImport, discardImport, clearData, preferences } = workspace;
+type SettingsWorkspace = Pick<ReturnType<typeof useWorkspace>, "locale" | "t" | "threads" | "view" | "working" | "processingFiles" | "navigating" | "clearing" | "settings" | "settingsHeading" | "saveSettings" | "remove" | "chat" | "config" | "selectModel" | "setView" | "reasoningLabel" | "setReasoning" | "browseProvider" | "toggleConversationConfig" | "updateConfig" | "models" | "showKey" | "keyInput" | "setKeyInput" | "setShowKey" | "saveKey" | "setSaveKey" | "storeKey" | "deleteKey" | "hasSessionCredential" | "hasVault" | "hasLegacyVault" | "testConnection" | "testModelAccess" | "providerStatuses" | "selectedModel" | "usage" | "requestPersistence" | "exportData" | "exportPlan" | "importPreferences" | "setImportPreferences" | "importPreview" | "importDestination" | "finishImport" | "discardImport" | "clearData" | "preferences">;
+export function SettingsView({ workspace, virtualExperiment, onVirtualExperiment, onImportBackup }: { workspace: SettingsWorkspace; virtualExperiment: boolean; onVirtualExperiment: (value: boolean) => void; onImportBackup: () => void }) {
+  const { locale, t, threads, view, working, processingFiles, navigating, clearing, settings, settingsHeading, saveSettings, remove, chat, config, selectModel, setView, reasoningLabel, setReasoning, browseProvider, toggleConversationConfig, updateConfig, models, showKey, keyInput, setKeyInput, setShowKey, saveKey, setSaveKey, storeKey, deleteKey, hasSessionCredential, hasVault, hasLegacyVault, testConnection, testModelAccess, providerStatuses, selectedModel, usage, requestPersistence, exportData, exportPlan, importPreferences, setImportPreferences, importPreview, importDestination, finishImport, discardImport, clearData, preferences } = workspace;
+  const importHeading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (view === "data" && importPreview) importHeading.current?.focus();
+  }, [view, importPreview]);
   const [testing, setTesting] = useState<"catalog" | "model">();
   const [diagnosticState, setDiagnostic] = useState<(DiagnosticResult & { provider: string; endpoint: string; model: string })>();
   const diagnostic = diagnosticState?.provider === config.id && diagnosticState.endpoint === config.endpoint && diagnosticState.model === config.model ? diagnosticState : undefined;
@@ -401,19 +405,12 @@ export function SettingsView({ workspace, virtualExperiment, onVirtualExperiment
                       </button>
                       <button
                         className="secondary"
-                        onClick={() => importInput.current?.click()}
+                        onClick={onImportBackup}
                         disabled={working || navigating || processingFiles}
                       >
                         <Upload size={16} />
                         {t(" Import backup")}
                       </button>
-                      <input
-                        type="file"
-                        accept="application/json,.json"
-                        hidden
-                        ref={importInput}
-                        onChange={(e) => void importFile(e.target.files?.[0])}
-                      />
                     </div>
                     {exportPlan && (
                       <div aria-live="polite">
@@ -477,7 +474,7 @@ export function SettingsView({ workspace, virtualExperiment, onVirtualExperiment
                 </div>
                 {importPreview && (
                   <div className="card">
-                    <h2>{t("Import preview")}</h2>
+                    <h2 tabIndex={-1} ref={importHeading}>{t("Import preview")}</h2>
                     {importDestination && (
                       <p>
                         {t(
@@ -486,10 +483,16 @@ export function SettingsView({ workspace, virtualExperiment, onVirtualExperiment
                         <code>{importDestination}</code>
                       </p>
                     )}
+                    {importPreview.scope === "conversation" && (
+                      <p><strong>{importPreview.conversations[0].title === "New chat" ? t("New chat") : importPreview.conversations[0].title}</strong></p>
+                    )}
                     <p>
                       {importPreview.conversations.length}
-                      {t(" conversations;")} {importPreview.existing.size}{" "}
-                      {t("have an existing ID. Backups do not contain keys.")}
+                      {t(importPreview.conversations.length === 1 ? " conversation;" : " conversations;")}{" "}
+                      {importPreview.existing.size}{" "}
+                      {t(importPreview.existing.size === 1
+                        ? "has an existing ID. Backups do not contain keys."
+                        : "have an existing ID. Backups do not contain keys.")}
                     </p>
                     {importPreview.settings && (
                       <p>

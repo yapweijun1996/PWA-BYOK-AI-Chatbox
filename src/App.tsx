@@ -27,7 +27,9 @@ import { sidebarPreferencesCleared } from "./sidebar-preferences";
 import { branchDescendants, versionGroups } from "./branches";
 import type { InitialAppState } from "./startup";
 
-import type { Message } from "./types";
+import type { Attachment, Message } from "./types";
+import { isImageAttachment } from "./attachments";
+import { ImagePreview, type OpenImagePreview } from "./components/ImagePreview";
 import { useWorkspace } from "./use-workspace";
 import { SettingsView } from "./components/SettingsView";
 import type { SlashCommand } from "./slash-commands";
@@ -49,6 +51,21 @@ function App({
   const toolsHelpId = useId();
   const effortHelpId = useId();
   const [messageAction, setMessageAction] = useState<MessageAction>();
+  const [imagePreview, setImagePreview] = useState<{
+    images: Attachment[];
+    index: number;
+    opener: HTMLButtonElement;
+  }>();
+  const openImagePreview = useCallback<OpenImagePreview>((attachments, imageId, opener) => {
+    const images = attachments.filter(isImageAttachment);
+    const index = images.findIndex(({ id }) => id === imageId);
+    if (index >= 0) setImagePreview({ images, index, opener });
+  }, []);
+  const importScope = useRef<"workspace" | "conversation">("workspace");
+  const chooseImportFile = (scope: typeof importScope.current) => {
+    importScope.current = scope;
+    workspace.importInput.current?.click();
+  };
   const retryInProgress = useRef(false);
   const [virtualExperiment, setVirtualExperimentState] = useState(() => {
     try { return sessionStorage.getItem("luma:virtual-experiment") === "1"; } catch { return false; }
@@ -259,9 +276,11 @@ function App({
         onChoose={choose}
         onNotice={setNotice}
         onSearch={setSearchMode}
+        onImportConversation={() => chooseImportFile("conversation")}
         onSettings={openSettings}
         onWidthChange={(width) => void saveSettings({ sidebarWidth: width })}
         onChat={organizeChat}
+        onExportChat={workspace.exportConversation}
         onDeleteChat={remove}
         onSaveProject={saveProject}
         onDeleteProject={deleteProject}
@@ -346,7 +365,7 @@ function App({
                   )}
                 </div>
               ) : (
-                <MessageList workspace={workspace} chat={chat} versions={messageVersions} onAction={setMessageAction} onSwitchVersion={switchMessageVersion} virtualEnabled={virtualEnabled} virtualRequested={virtualExperiment} retainedIds={retainedIds} onRetain={retainMessage} prepareRelease={prepareRelease} releaseVersion={releaseVersion} />
+                <MessageList workspace={workspace} chat={chat} versions={messageVersions} onAction={setMessageAction} onSwitchVersion={switchMessageVersion} onPreviewImage={openImagePreview} virtualEnabled={virtualEnabled} virtualRequested={virtualExperiment} retainedIds={retainedIds} onRetain={retainMessage} prepareRelease={prepareRelease} releaseVersion={releaseVersion} />
               )}
               {showJumpToLatest && visibleMessages.length > 0 && <div className="conversation-jump"><button type="button" onClick={jumpToLatest}><ArrowDown size={16} aria-hidden="true" />{t("Jump to latest")}</button></div>}
             </section>
@@ -446,14 +465,35 @@ function App({
               }
               onDraft={editDraft}
               onFiles={processFiles}
+              onPreviewImage={openImagePreview}
               onRemove={removeDraftFile}
               onSend={() => void send()}
               onStop={stopReply}
             />
           </>
         )}
-        {showingSettings && <SettingsView workspace={workspace} virtualExperiment={virtualExperiment} onVirtualExperiment={setVirtualExperiment} />}
+        {showingSettings && <SettingsView workspace={workspace} virtualExperiment={virtualExperiment} onVirtualExperiment={setVirtualExperiment} onImportBackup={() => chooseImportFile("workspace")} />}
       </main>
+      <input
+        type="file"
+        accept="application/json,.json"
+        hidden
+        ref={workspace.importInput}
+        onChange={(event) => {
+          const file = event.currentTarget.files?.[0];
+          if (importScope.current === "conversation") void workspace.importConversation(file);
+          else void workspace.importFile(file);
+        }}
+      />
+      {imagePreview && (
+        <ImagePreview
+          locale={locale}
+          images={imagePreview.images}
+          initialIndex={imagePreview.index}
+          opener={imagePreview.opener}
+          onClose={() => setImagePreview(undefined)}
+        />
+      )}
       {messageAction && messageAction.chatId === chat?.id && (
         <MessageActionDialog locale={locale} kind={messageAction.kind} current={effective.config} original={messageAction.message.request} branchCount={branchDescendants(chat, messageAction.message.id).size} groups={modelGroups} favorites={settings.favoriteModels} selections={settings.modelSelections} onToggleFavorite={toggleModelFavorite} onMoveFavorite={moveModelFavorite} onRemoveFavorites={removeSelectedFavorites} onRestoreFavorites={restoreSelectedFavorites} onRemoveUsage={removeModelUsage} onClearUsage={clearModelUsage} frequentSort={settings.frequentModelSort} onFrequentSort={changeFrequentSort} onLoad={loadCatalog} autoFocusSearch={desktopInput} onSettings={(target) => { closeMessageAction(false); if (target) openProvider(target); else openSettings(); }} snapshotFor={retrySnapshotFor} unavailableReason={retryUnavailableReason} onClose={() => closeMessageAction(true)} onConfirm={(original) => {
           const action = messageAction;

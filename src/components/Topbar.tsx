@@ -30,7 +30,7 @@ import type { useWorkspace } from "../use-workspace";
 
 type Workspace = Pick<ReturnType<typeof useWorkspace>,
   "t" | "locale" | "settings" | "chat" | "view" | "check" | "checking" |
-  "config" | "conversation" | "create" | "deleteProject" | "desktop" | "drawerToggle" |
+  "config" | "conversation" | "create" | "deleteProject" | "desktop" | "drawerToggle" | "exportConversation" |
   "mobileDrawer" | "navigating" | "notice" | "noticeRevision" | "online" |
   "openSettings" | "organizeChat" | "processingFiles" | "providerStatus" | "pwa" |
   "remove" | "saveProject" | "saveSettings" | "setDrawer" | "setInspecting" |
@@ -554,6 +554,7 @@ export function Topbar({ workspace }: { workspace: Workspace }) {
             requestAnimationFrame(() => anchor.isConnected && anchor.focus());
           }}
           onChat={workspace.organizeChat}
+          onExportChat={workspace.exportConversation}
           onDeleteChat={workspace.remove}
           onSaveProject={workspace.saveProject}
           onDeleteProject={workspace.deleteProject}

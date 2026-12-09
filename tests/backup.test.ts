@@ -1,7 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { planBackupExport, readBackupFile } from "../src/backup";
+import {
+  exportConversationBackup,
+  planBackupExport,
+  readBackupFile,
+  readConversationBackupFile,
+} from "../src/backup";
+import { prepareBackupImport } from "../src/backup-import-plan";
+import { activePath } from "../src/branches";
 import { validBackup } from "../src/data-contracts";
 import { defaultSettings, type Conversation } from "../src/types";
+import { createWorkspaceSession } from "../src/workspace-session";
 
 const settings = { ...defaultSettings, projects: [{ id: "p", name: "项目" }] };
 const file = {
@@ -133,5 +141,125 @@ describe("portable v1 backup files", () => {
       }),
     ).toBe(false);
     expect(validBackup({ version: 1, conversations: [c] })).toBe(true);
+  });
+});
+
+describe("single-conversation backups", () => {
+  it("round trips the active and alternate branches, message and draft attachments, and associated project", async () => {
+    const image = {
+      id: "image",
+      name: "attachment.png",
+      mime: "image/png",
+      size: 68,
+      data: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aUz0AAAAASUVORK5CYII=",
+    };
+    const branched: Conversation = {
+      ...chat("branched"),
+      branchVersion: 1,
+      activeMessageId: "m",
+      preferredBranches: { "": "m" },
+      messages: [
+        { ...message, parentId: null },
+        { ...message, parentId: null, id: "alternate", attachments: [image] },
+      ],
+      draftAttachments: [image],
+      editState: {
+        sourceId: "m",
+        originalDraft: "original",
+        originalAttachments: [file],
+      },
+    };
+    const projects = [
+      ...settings.projects,
+      { id: "unrelated", name: "Other project" },
+    ];
+    const blob = exportConversationBackup(
+      {
+        ...branched,
+        cloudHistoryRecipient: "openai",
+        cloudHistoryKnownIds: ["m"],
+      },
+      projects,
+    );
+    const data = await readBackupFile(blob);
+    expect(data).toMatchObject({
+      version: 2,
+      projects: settings.projects,
+      conversations: [branched],
+    });
+    expect(data).not.toHaveProperty("settings");
+    expect(data.conversations[0]).not.toHaveProperty("cloudHistoryRecipient");
+    expect(data.conversations[0]).not.toHaveProperty("cloudHistoryKnownIds");
+    expect(data.conversations).toHaveLength(1);
+    expect(() =>
+      exportConversationBackup(branched, projects, blob.size - 1),
+    ).toThrow(/limit/);
+
+    const incoming = await readConversationBackupFile(blob);
+    const unrelated = { ...chat("unrelated"), projectId: undefined };
+    const session = createWorkspaceSession({
+      threads: [unrelated],
+      active: unrelated.id,
+      settings: defaultSettings,
+    });
+    const transaction = prepareBackupImport(
+      {
+        ...incoming,
+        scope: "conversation",
+        existing: new Map(),
+        previousSettings: defaultSettings,
+      },
+      incoming.conversations,
+      session.get(),
+      false,
+    );
+    expect(transaction.nextThreads).toEqual([branched, unrelated]);
+    expect(activePath(transaction.records[0].next)).toEqual([
+      branched.messages[0],
+    ]);
+    expect(transaction.nextSettings).toEqual({
+      ...defaultSettings,
+      projects: settings.projects,
+    });
+    expect(transaction.nextActive).toBe(unrelated.id);
+  });
+
+  it("accepts a legacy one-conversation backup and imports only its associated project", async () => {
+    const legacy = planBackupExport([chats[0]], {
+      ...settings,
+      projects: [...settings.projects, { id: "other", name: "Other project" }],
+    });
+    const incoming = await readConversationBackupFile(legacy.groups[0].blob);
+    expect(incoming).toEqual({
+      version: 1,
+      conversations: [chats[0]],
+      projects: settings.projects,
+    });
+    const session = createWorkspaceSession({
+      threads: [chats[0]],
+      active: chats[0].id,
+      settings: defaultSettings,
+    });
+    const skipped = prepareBackupImport(
+      {
+        ...incoming,
+        scope: "conversation",
+        existing: new Map([[chats[0].id, chats[0]]]),
+        previousSettings: defaultSettings,
+      },
+      [],
+      session.get(),
+      false,
+    );
+    expect(skipped.changeSettings).toBe(false);
+    expect(skipped.nextThreads).toEqual([chats[0]]);
+  });
+
+  it("rejects empty and multi-conversation files at the sidebar entry", async () => {
+    for (const records of [[], chats]) {
+      await expect(
+        readConversationBackupFile(plan(records).groups[0].blob),
+      ).rejects.toThrow(/exactly one conversation/);
+    }
   });
 });

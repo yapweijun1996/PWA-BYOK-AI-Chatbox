@@ -4,7 +4,11 @@ import type { ExportPlan } from "./backup";
 import type { Conversation, Settings } from "./types";
 import type { WorkspaceView } from "./settings-sections";
 
-export type BackupPreview = Backup & { existing: Map<string, Conversation>; previousSettings: Settings };
+export type BackupPreview = Backup & {
+  scope?: "workspace" | "conversation";
+  existing: Map<string, Conversation>;
+  previousSettings: Settings;
+};
 
 export function useBackupState(view: WorkspaceView) {
   const [exportPlan, setExportPlan] = useState<ExportPlan | null>(null);
