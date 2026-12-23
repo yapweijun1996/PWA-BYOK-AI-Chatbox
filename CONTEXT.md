@@ -22,7 +22,7 @@ Use [Run locally](README.md#run-locally), [Checks](README.md#checks), and [GitHu
 | --- | --- |
 | Any change | [Agent rules](AGENTS.md), then the relevant row below |
 | Find behavior or implementation | [Feature map](FEATURE-MAP.md#features-by-user-journey); search its feature name |
-| UI or design | [Agent rules](AGENTS.md), [design](DESIGN/DESIGN.md), relevant feature; check locked decisions and project memory as instructed in the rules |
+| UI or design | [Agent rules](AGENTS.md), [design](DESIGN/DESIGN.md), relevant feature; check [locked decisions](docs/decisions/ui-locked.md) as instructed in the rules |
 | Provider, model or errors | [Configure a provider](README.md#configure-a-provider), [provider errors](docs/provider-errors.md), [reasoning effort](docs/MODEL-REASONING-EFFORT.md) |
 | Storage, backups, replies or architecture | [Module boundaries](docs/MODULE-ARCHITECTURE.md), then search the relevant operation in `src/storage.ts`, `src/backup.ts` or `src/use-workspace.ts` |
 | PWA, offline or updates | [Data and offline behavior](README.md#data-and-offline-behavior), [deployment](README.md#github-pages-deployment), `public/sw.js` |
@@ -38,4 +38,4 @@ Use [Run locally](README.md#run-locally), [Checks](README.md#checks), and [GitHu
 - Static hosting serves the app and updates; without a reachable host initial installation and updates are unavailable, though a previously cached build can open offline. A new owner can use a static host and follow [deployment](README.md#github-pages-deployment) or adapt its workflow.
 - Package installation and the optional Pages workflow require their respective package registry and hosting service. The owner can use their own accounts and hosting; no provider key is required to deploy.
 
-The UI rule in [AGENTS.md](AGENTS.md) refers to project memory, which may require private access and may not accompany a transfer. No knowledge-base identifier or required private integration was found in the application code. Treat unavailable private memory as a handover gap and obtain the locked decisions from the owner before UI changes; it is not needed to run the app.
+Repository files are the authority for project rules and decisions. The original owner's private project memory or knowledge base is optional and is not required for UI changes or to run the app.
