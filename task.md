@@ -1,5 +1,9 @@
 # Luma Chat improvement tasks
 
+## Current focus
+
+This file is the current task backlog: browser-first agent/CSV work and remaining long-conversation device and accessibility validation are tracked below. [Product goals](goal.md) describe the target; the [roadmap](ROADMAP.md) contains both that plan and a historical reliability review. The checked reliability tasks below are historical. [LC issue proposals](docs/ISSUE-BACKLOG.md) are an older reliability checklist, not a verified current status; reconcile its open items against code and this file before acting. No separate progress or bug file was found.
+
 ## 长对话虚拟化原型
 
 - [x] **第一阶段：实验开关、窗口与锚点。** 仅当前标签页可开启，默认完整渲染；按测量高度与视口计算窗口，支持宽度变化和滚动锚点。搜索定位与消息交互保持虚拟窗口；文本选择暂时使用完整模式，回复关闭实验模式。详见[测量与限制](docs/LONG-CONVERSATION-PERFORMANCE.md#phase-one-prototype)。

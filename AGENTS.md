@@ -1,3 +1,5 @@
+Read [CONTEXT.md](CONTEXT.md) first.
+
 # AGENTS.md
 
 ## Locked design decisions (owner rule, 2026-12-15)

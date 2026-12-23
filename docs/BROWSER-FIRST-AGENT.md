@@ -21,12 +21,12 @@
 
 | 参考 | 参考做法 | Luma 的浏览器实现 |
 | --- | --- | --- |
-| Pi CLI 会话 | 会话树、活动分支和持久化会话事件。 | 沿消息树投影上下文，在 IndexedDB 按会话和分支保存任务记录。跨分支带入摘要需要用户明确选择。 [Pi Sessions](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/sessions.md) |
-| Pi CLI 生命周期 | 注册工具、拦截调用、观察结果及区分运行结束与真正空闲。 | 前台 TypeScript 调度器统一处理预算、权限、事件及停止；标准工具在受限 Worker 或应用能力接口中执行。 [Pi Extensions](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/extensions.md) |
-| Pi CLI 上下文压缩 | 保存摘要和保留边界，从会话投影重建上下文。 | 摘要绑定当前分支与源消息范围，在现有 BYOK 请求中按规则使用。 [Pi Compaction](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/compaction.md) |
+| Pi CLI 会话 | 会话树、活动分支和持久化会话事件。 | 沿消息树投影上下文，在 IndexedDB 按会话和分支保存任务记录。跨分支带入摘要需要用户明确选择。 |
+| Pi CLI 生命周期 | 注册工具、拦截调用、观察结果及区分运行结束与真正空闲。 | 前台 TypeScript 调度器统一处理预算、权限、事件及停止；标准工具在受限 Worker 或应用能力接口中执行。 |
+| Pi CLI 上下文压缩 | 保存摘要和保留边界，从会话投影重建上下文。 | 摘要绑定当前分支与源消息范围，在现有 BYOK 请求中按规则使用。 |
 | Open WebUI 聊天入口 | 在输入区「＋ → Tools」为会话启用工具。原生函数调用由模型决定是否执行。 | 同一个 Composer 和发送按钮，用工具选择控制能力，任务状态随调用出现在回复中。 [工具选择与 Native Function Calling](https://docs.openwebui.com/features/extensibility/plugin/tools) |
-| Open WebUI 工具编排 | Python 中间件校验工具、限制调用循环、处理审批和续接。 | 在浏览器内实现同类状态与预算控制，经用户选定的适配器直连；不引入其 Python 后端或服务器插件。 [中间件源码](https://github.com/open-webui/open-webui/blob/main/backend/open_webui/utils/middleware.py) · [服务端工具调用](https://docs.openwebui.com/reference/server-side-tool-calling) |
-| Open WebUI 流式界面 | 前端把 SSE 流解析为 UI 可消费的事件。 | 使用 Luma 的现有适配器，在 UI 中用同一张时间线展示模型流、工具、批准和错误。 [前端流解析](https://github.com/open-webui/open-webui/blob/main/src/lib/apis/streaming/index.ts) |
+| Open WebUI 工具编排 | Python 中间件校验工具、限制调用循环、处理审批和续接。 | 在浏览器内实现同类状态与预算控制，经用户选定的适配器直连；不引入其 Python 后端或服务器插件。 [服务端工具调用](https://docs.openwebui.com/reference/server-side-tool-calling) |
+| Open WebUI 流式界面 | 前端把 SSE 流解析为 UI 可消费的事件。 | 使用 Luma 的现有适配器，在 UI 中用同一张时间线展示模型流、工具、批准和错误。 |
 
 Pi 的终端、项目目录和 npm 扩展，以及 Open WebUI 的服务端任务与插件，是各自宿主提供的能力。Luma 的首版目标是单个浏览器 Agent 处理用户授权的本地任务。
 
